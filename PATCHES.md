@@ -1,0 +1,69 @@
+# PATCHES.md — DownPlay × LinkDownloader Windows 最小融合 (M1)
+
+本文记录本分支对上游仓库的全部改动，便于后续定期同步（rebase / cherry-pick）上游更新。
+
+## 锁定版本（Baseline）
+
+| 来源 | 仓库 | 锁定 Commit | 说明 |
+| :--- | :--- | :--- | :--- |
+| 上游主界面与下载内核 | `MoyerZhang-Claude/link-downloader` (remote: `upstream`) | `19d30dbc3a587307ce386943c52ef2f2011ba0fd` | `v2.9.7`（发布 2.9.7，更新两端版本、升级基线和中英文说明） |
+| 独立播放器模块来源 | `wonderhate/down-play` | `1e5d0646215d5123e162c0cc9a63ebdd367f2db2` | `v1.1.0`（`app/player/` 与 `app/view/pages/player_page.py`） |
+
+当前本地分支：`fusion-m1`（未建远程仓库、未推送）。
+
+## 对上游文件的改动清单
+
+### 1. 改名、隔离数据目录、更新源指向自己
+- `app/__init__.py`
+  - `APP_NAME`: `'链接解析下载器'` → `'DownPlay'`（保留 `APP_VERSION = '2.9.7'`）。
+- `app/config.py`
+  - `data_root()`: `%APPDATA%\VideoDownloader` → `%APPDATA%\DownPlayFusion`，与原版 LinkDownloader 及原版 DownPlay 数据完全隔离。
+  - `DEFAULT_DOWNLOAD_DIR`: `~/Downloads/链接解析下载器` → `~/Downloads/DownPlay`。
+- `app/bilibili.py`
+  - `DATA_DIR`: 改为复用 `app.config.DATA`，避免硬编码 `%APPDATA%\VideoDownloader` 导致 B站登录态读写到旧目录。
+- `app/single_instance.py`
+  - 默认目录检查与单实例锁前缀从 `VideoDownloader` / `VideoDownloader.App` 改为 `DownPlayFusion` / `DownPlayFusion.App`，避免与原版实例互斥。
+- `app/app_update.py`
+  - `REPO`: `'MoyerZhang-Claude/link-downloader'` → `'wonderhate/downplay-fusion'`（占位，待建立私有仓库后启用）。
+  - `MIRROR`: 清空上游作者 R2 镜像 `https://dl.moyerzhang.com/`，并在 `parse_release()` 中对空镜像做保护。
+  - `_ASSET` / `zip_name` 前缀: `LinkDownloader-` → `DownPlayFusion-`。
+  - `User-Agent`: `LinkDownloader-update*` → `DownPlayFusion-update*`。
+- `app/gui.py`（身份常量）
+  - `GITHUB_URL`: 改为 `'https://github.com/wonderhate/downplay-fusion'`。
+  - `APP_ID`: 改为 `'DownPlayFusion.App'`。
+
+### 2. 三处最小挂钩（不侵入其他上游逻辑）
+1. **侧边栏「播放」入口 + 播放器页面生命周期**
+   - `app/sidebar.py`: 在 `nav` 区域新增 `self.nav_player = NavItem('播放', 'play_circle')` 并注册到 `self.navs['player']`。
+   - `app/gui.py`: 导入 `player`；在 `_build_ui()` 挂载 `'player': player.create_page(self)`；在 `_go()` 与 `closeEvent()`（最小化到托盘）调用 `player.on_page_changed(...)` 自动暂停/恢复；在 `_shutdown()` 调用 `player.shutdown(self)`；新增薄转发方法 `play_file(path)` 与 `on_task_completed(task)`。
+2. **下载完成卡片「播放」按钮**
+   - `app/task_views.py`: 新增 `self.b_play`（下载页卡片为带图标文字按钮「播放」，解析卡片内嵌紧凑条为 `IconButton('play')`），仅在任务完成且媒体文件可播时显示，点击调用 `win.play_file(player.task_media_path(self.task))`。保留原 `b1`（系统打开）、`b2`、`b3` 行为不变。
+3. **任务完成事件钩子**
+   - `app/task_events.py`: 在 `on_status_changed()` 完成分支中增加 `if hasattr(host, 'on_task_completed'): host.on_task_completed(task)`（保持无 Qt 依赖），用于自动将新下载完成的视频加入播放器队列。
+
+## 新增的独立模块（不改动上游其他文件）
+
+- `app/player/`
+  - `__init__.py`: 面向宿主窗口的最小门面（`is_playable`, `task_media_path`, `create_page`, `open_file`, `on_task_completed`, `on_page_changed`, `shutdown`）。
+  - `page.py`: 移植自 `down-play/app/view/pages/player_page.py`，适配：
+    - `APP_DATA_DIR` → `app.config.DATA`（配置存 `Player.ini`）
+    - `revealInFolder` → `app.ui_kit.reveal_in_explorer`
+    - 相对导入 `.clock` / `.controls` 等
+    - 内置 `topBar`（高度 `TITLE_H`，右侧预留 `CAPTION_W` 让开无边框窗口按钮，全屏时隐藏）
+    - 新增 `enqueuePath(path)` 供任务完成钩子静默入队
+  - `mpv.py`: `app_root()` 改为 `Path(app.config.ROOT).resolve()`；缺失 DLL 提示语更新。
+  - `media.py`: 去除 `app.platform.arch`，改为标准库 `platform.machine()` 判断 x64。
+  - `comments.py` / `controls.py`: 对 `defusedxml` 与 `regex` 增加标准库 fallback（M1 不新增第三方 Python 依赖；后续如需严格 XML 防护或 `VERSION1` 正则语法再按需安装）。
+  - `theme.py`: 去除 `qfluentwidgets.CheckBox`，改用原生 `QCheckBox`；补 `QFrame#playerTopBar` 样式。
+  - `bas.py`, `blend.py`, `clock.py`, `layout.py`, `overlay.py`, `queue_view.py`, `surface.py`: 原样保留自 `down-play`。
+
+## 本地运行时（不入库）
+
+- `runtime/libmpv-2.dll` 与 `runtime/downplay-danmaku.dll`（已由 `.gitignore` 规则 `*.dll` 忽略），本轮从本机已安装的 `G:\Down Play\runtime\` 只读复制而来。
+
+## 同步上游建议
+
+1. `git fetch upstream`
+2. 查看上游新提交：`git log --oneline 19d30dbc3a587307ce386943c52ef2f2011ba0fd..upstream/main`
+3. 在新分支 `git rebase --onto upstream/main 19d30dbc3a587307ce386943c52ef2f2011ba0fd`（通常仅需关注上述 8 个有改动的文件，独立目录 `app/player/` 基本零冲突）。
+4. 同步完成后更新本文表格中的锁定 commit。

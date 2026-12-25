@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 )
 from . import (
     ai_assistant, collection, comments, explain, help_guide, APP_NAME, APP_VERSION, avatar, bilibili, browser, core,
-    core_update, greetings, icons, install_update, pan, proc_job, runtime_update, logsafe, task_events, task_files, task_store, taskbar, theme, ui,
+    core_update, greetings, icons, install_update, pan, player, proc_job, runtime_update, logsafe, task_events, task_files, task_store, taskbar, theme, ui,
 )
 from .bili_dialog import BiliLoginDialog
 from .config import DATA, ROOT, Settings, ffmpeg_dir
@@ -68,7 +68,7 @@ from .results_page import ResultsPage, PRESETS, AUDIO_PRESETS, PRESET_BY_KEY
 _themed_buttons = ui_kit._themed_buttons
 log = logging.getLogger('app')
 
-GITHUB_URL = 'https://github.com/MoyerZhang-Claude/link-downloader'
+GITHUB_URL = 'https://github.com/wonderhate/downplay-fusion'
 RETRY_PATH = os.path.join(DATA, 'retry_urls.json')     # 更新内核后重启：要自动重新解析的链接
 
 greeting = greetings.greeting       # 首页问候语：按时间、星期、节日随机（见 greetings.py）
@@ -388,6 +388,7 @@ class MainWindow(CloudMixin, PanMixin, TgMixin, SniffMixin, UpdateMixin, BiliMix
         right.addWidget(self.stack, 1)
         root.addLayout(right, 1)
         self.pages = {'parse': self._build_parse_page(), 'tasks': self._build_tasks_page(),
+                      'player': player.create_page(self),
                       'history': self._build_history_page(), 'log': self._build_log_page()}
         for w in self.pages.values():
             self.stack.addWidget(w)
@@ -436,6 +437,7 @@ class MainWindow(CloudMixin, PanMixin, TgMixin, SniffMixin, UpdateMixin, BiliMix
             self._pick_history(False)
         self.page = page
         self.stack.setCurrentWidget(self.pages[page])
+        player.on_page_changed(self, page)
         for key, n in self.navs.items():
             n.setChecked(key == page)
         if page == 'history':
@@ -836,6 +838,12 @@ class MainWindow(CloudMixin, PanMixin, TgMixin, SniffMixin, UpdateMixin, BiliMix
     def _open_file(self, task):
         # 有弹幕版时优先打开弹幕版（弹幕流畅，任何播放器都能看）
         self.open_file(task.burned_path if task.burned_path and os.path.exists(task.burned_path) else task.filepath)
+
+    def play_file(self, path):
+        player.open_file(self, path)
+
+    def on_task_completed(self, task):
+        player.on_task_completed(self, task)
 
     def open_file(self, path):
         if path and os.path.exists(path):
@@ -1418,6 +1426,7 @@ class MainWindow(CloudMixin, PanMixin, TgMixin, SniffMixin, UpdateMixin, BiliMix
         if not self._really_quit and self.settings.close_to_tray and self.tray:
             # 缩小到托盘：下载继续
             event.ignore()
+            player.on_page_changed(self, '')
             self.hide()
             self._save_settings()
             self._save_tasks()
@@ -1462,6 +1471,7 @@ class MainWindow(CloudMixin, PanMixin, TgMixin, SniffMixin, UpdateMixin, BiliMix
         if self.tray:
             self.tray.hide()
         self.hotkey.unregister()
+        player.shutdown(self)
         self.manager.pause_for_exit()
         for pool in (self.parser.pool, self.parser.slow, self._io, self.thumbs.pool,
                      self.gallery_images.pool, self.library_covers.pool if self.library_covers else None):
@@ -1556,7 +1566,7 @@ def setup_app(argv):
 # 通知最上面那行的软件名和小图标，Windows 是去开始菜单里找带这个 ID 的快捷方式（安装包建的快捷方式带上了，
 # 见 installer.iss）；找不到就直接显示 ID 原文「VideoDownloader.App」（绿色版、源码运行）。
 # 注册表 HKCU\Software\Classes\AppUserModelId\<ID> 里登记名字对托盘通知不起作用（实测过）
-APP_ID = 'VideoDownloader.App'
+APP_ID = 'DownPlayFusion.App'
 
 
 def _drop_old():

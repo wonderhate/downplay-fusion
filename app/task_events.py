@@ -16,6 +16,8 @@ def on_status_changed(host, task, prev, warning):
     if s in (core.DONE, core.EXISTS) and prev is not None and prev not in (core.DONE, core.EXISTS):
         host._first_time_hint(task)
     if s in (core.DONE, core.EXISTS) and prev not in (core.DONE, core.EXISTS):
+        if hasattr(host, 'on_task_completed'):
+            host.on_task_completed(task)
         if host.history and task.filepath:
             # 写历史（要读文件大小、写数据库）放到后台，写完再更新「已下载」标记、侧边栏和历史页
             host._bg(lambda: host.history.add(task), lambda _r: host._download_recorded(task), '写入下载历史')

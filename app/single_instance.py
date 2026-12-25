@@ -7,13 +7,13 @@ from ctypes import wintypes
 
 
 def is_standard(folder):
-    """数据目录是不是系统默认的 %APPDATA%/VideoDownloader。用环境变量把 APPDATA 指到别处（便携使用、测试）时不是。"""
+    """数据目录是不是系统默认的 %APPDATA%/DownPlayFusion。用环境变量把 APPDATA 指到别处（便携使用、测试）时不是。"""
     if sys.platform != 'win32':
         return True
     try:
         buf = ctypes.create_unicode_buffer(wintypes.MAX_PATH)
         ctypes.windll.shell32.SHGetFolderPathW(None, 0x001a, None, 0, buf)       # CSIDL_APPDATA
-        standard = os.path.join(buf.value, 'VideoDownloader')
+        standard = os.path.join(buf.value, 'DownPlayFusion')
     except Exception:  # noqa: BLE001
         return True
     return not buf.value or os.path.normcase(os.path.abspath(folder)) == os.path.normcase(os.path.abspath(standard))
@@ -22,7 +22,7 @@ def is_standard(folder):
 def name_for(folder):
     """锁的名字跟着数据目录走：同一份数据只能开一个软件。
     默认位置用固定的名字（和旧版本互相认得出），别的位置是另一份数据，可以和正常那份同时开。"""
-    base = 'VideoDownloader.App'
+    base = 'DownPlayFusion.App'
     if is_standard(folder):
         return base
     return base + '.' + hashlib.sha1(os.path.normcase(os.path.abspath(folder)).encode('utf-8')).hexdigest()[:12]

@@ -1,2 +1,2 @@
-APP_NAME = '链接解析下载器'
+APP_NAME = 'DownPlay'
 APP_VERSION = '2.9.7'

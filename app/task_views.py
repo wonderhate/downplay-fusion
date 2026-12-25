@@ -2,7 +2,7 @@
 import os
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
-from . import core, ffprog, icons, theme, logsafe, ui
+from . import core, ffprog, icons, player, theme, logsafe, ui
 from .cloud_ui import task_cloud_text
 from .theme import c
 from .ui import Card, HLine, IconButton, PlatformTag, ProgressLine
@@ -27,6 +27,19 @@ class TaskView(Card):
         self.b1 = IconButton('pause', '暂停', size=30, icon_size=17)
         self.b2 = IconButton('x', '取消', size=30, icon_size=17)
         self.b3 = IconButton('folder', '打开所在文件夹', size=30, icon_size=17)
+        if compact:
+            self.b_play = IconButton('play', '在内置播放器中播放', size=30, icon_size=17)
+            self.b_play.color_role = 'brand'
+        else:
+            self.b_play = QPushButton('播放')
+            self.b_play.setObjectName('primary')
+            self.b_play.setFixedHeight(30)
+            self.b_play.setCursor(Qt.PointingHandCursor)
+            self.b_play.setToolTip('在内置播放器中播放')
+            self.b_play.setProperty('compact', True)
+            self.b_play.setIcon(icons.icon('play', c('on_primary'), 14))
+        self.b_play.hide()
+        self.b_play.clicked.connect(lambda: win.play_file(player.task_media_path(self.task)))
         self.b1.clicked.connect(lambda: win._task_primary(self.task))
         self.b2.clicked.connect(lambda: win._task_secondary(self.task))
         self.b3.clicked.connect(lambda: win.reveal(self.task.filepath or self.task._expected_name or self.task.out_dir))
@@ -40,7 +53,7 @@ class TaskView(Card):
         self.cover = None
         btns = QHBoxLayout()
         btns.setSpacing(2)
-        for b in (self.b1, self.b2, self.b3):
+        for b in (self.b_play, self.b1, self.b2, self.b3):
             btns.addWidget(b)
         if compact:
             v = QVBoxLayout(self)
@@ -234,6 +247,11 @@ class TaskView(Card):
             self._line.setStretchFactor(self.status, 1 if failed else 0)
 
         done = s in (core.DONE, core.EXISTS)
+        can_play = done and player.is_playable(player.task_media_path(task))
+        if changed('can_play', can_play):
+            self.b_play.setVisible(can_play)
+        if force and not self.compact:
+            self.b_play.setIcon(icons.icon('play', c('on_primary'), 14))
         b1 = {core.QUEUED: ('pause', '暂停'), core.RUNNING: ('pause', '暂停'), core.PAUSED: ('play', '继续'),
               core.FAILED: ('refresh', '重试'), core.CANCELED: ('refresh', '重试'),
               core.DONE: ('play_circle', '打开文件'), core.EXISTS: ('play_circle', '打开文件')}.get(s, ('pause', '暂停'))
