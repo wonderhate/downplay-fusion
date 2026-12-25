@@ -71,6 +71,15 @@
 - `runtime/human_segmentation_pphumanseg_2023mar.onnx`（6.16 MB，已由 `.gitignore` 规则 `*.onnx` 忽略），从 `G:\Down Play\runtime\` 只读复制而来，供人像防挡推理使用。
 - `ffmpeg/ffmpeg.exe` 与 `ffmpeg/ffprobe.exe`（已由 `.gitignore` 规则 `/ffmpeg/` 忽略），自本机 WinGet `Gyan.FFmpeg` 复制而来，用于音视频合流。
 
+## Windows 打包适配（2026-12-25）
+
+- `build.spec`：改名产物为 `DownPlay`（`DownPlay.exe`、`DownPlayMCP.exe`、`dist/DownPlay/`）；显式收集播放器弹幕与人像防挡依赖（`defusedxml`、`regex`、`numpy`、`numpy.libs`、`onnxruntime`）；`pan-engine.exe` 改为可选（本轮不编译网盘引擎）；构建完成后自动组装 `runtime/`（`libmpv-2.dll`、`downplay-danmaku.dll`、`human_segmentation_pphumanseg_2023mar.onnx`）、`ffmpeg/`（`ffmpeg.exe`、`ffprobe.exe`）及 `LICENSE`/`PATCHES.md`；安装包入口 `installed-entry.exe` / `installed-mcp.exe` 仅在设置 `LD_BUILD_INSTALLER=1` 或 `LD_INSTALL_VERSION` 时输出至工作目录。
+- `installer.iss`：改名 `DownPlay`，使用独立 `AppId` `{8C3D9E41-5A2F-4B8E-9D1C-7F6A3B2E1D04}` 与 `AppUserModelID` `DownPlayFusion.App`（避免与原版 LinkDownloader 冲突）；纳入 `runtime/`、`LICENSE` 与 `PATCHES.md`；置空 `OldAppExe` 并对相关引用加条件保护。
+- `app/player/mpv.py`：`app_root()` 兼容 PyInstaller 安装版隔离目录 `_internal-<ver>/runtime/` 与便携版 `runtime/`（覆盖 `mpv.py`、`blend.py`、`overlay.py`）。
+- `app/install_update.py`、`link_agent/runtime.py`：同步 `DownPlay.exe`、`DownPlayMCP.exe`、`DownPlay.previous-*.exe` 与独立 `APP_ID`。
+- **图标来源**：沿用上游 `MoyerZhang-Claude/link-downloader` 的 `app/icon.ico`（「星芒落点」，`wonderhate/down-play` 仓库无独立应用 `.ico`）。
+- **GPL 署名保留**：完整保留根目录 `LICENSE`、`PATCHES.md`、`notices/` 离线许可及「关于」页上游署名，未作删减。
+
 ## 同步上游建议
 
 1. `git fetch upstream`

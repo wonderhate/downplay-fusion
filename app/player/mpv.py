@@ -4,6 +4,7 @@ from concurrent.futures import Future
 import ctypes as c
 from pathlib import Path
 import os
+import sys
 from threading import Thread
 from time import monotonic
 
@@ -14,6 +15,9 @@ from app.config import ROOT
 
 
 def app_root():
+    base = Path(getattr(sys, '_MEIPASS', ROOT)).resolve()
+    if base.name != '_internal' and (base / 'runtime').is_dir():
+        return base
     return Path(ROOT).resolve()
 
 

@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FROZEN = getattr(sys, 'frozen', False)
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-PROGRAM = 'LinkDownloaderMCP.exe'
+PROGRAM = 'DownPlayMCP.exe'
 
 
 class Problem(Exception):

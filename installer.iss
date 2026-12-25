@@ -1,27 +1,23 @@
-﻿; 链接解析下载器 安装包（Inno Setup 6）
-; 由 tools/build_release.py 指定本次目录、版本和打包标记
-; 先运行 PyInstaller 生成 dist\链接解析下载器，再打成安装包 dist\installer\LinkDownloader-x.y.z-windows-setup.exe
+﻿; DownPlay 安装包（Inno Setup 6 / 7）
+; 先运行 PyInstaller 生成 dist\DownPlay，再打成安装包 dist\installer\DownPlay-x.y.z-windows-setup.exe
 ;
 ; 装在当前用户的 %LOCALAPPDATA%\Programs 下，不需要管理员权限。
-; 设置、历史记录、登录信息、头像、日志在 %APPDATA%\VideoDownloader，卸载时保留（重装后还在）。
+; 设置、历史记录、登录信息、头像、日志在 %APPDATA%\DownPlayFusion，卸载时保留（重装后还在）。
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
-#define AppName "链接解析下载器"
-; exe 用英文名：exe 文件名是中文时，部分电脑一启动约 5 秒就闪退（GitHub #5、#21），改成英文就好。
-; 快捷方式、开始菜单、卸载列表里显示的名字照旧是 AppName（中文）
-#define AppExe "LinkDownloader.exe"
-; 2.7.0 及以前的 exe 名
-#define OldAppExe "链接解析下载器.exe"
+#define AppName "DownPlay"
+#define AppExe "DownPlay.exe"
+#define OldAppExe ""
 ; AI 助手：Codex、Claude Code 启动的是它
-#define McpExe "LinkDownloaderMCP.exe"
+#define McpExe "DownPlayMCP.exe"
 #ifndef SrcDir
-#define SrcDir "dist\链接解析下载器"
+#define SrcDir "dist\DownPlay"
 #endif
 #define RuntimeDir "_internal-" + AppVersion
 #ifndef InstalledExe
-  #error 缺少本次安装版入口，请用 tools/build_release.py 构建
+  #error 缺少本次安装版入口，请先用 PyInstaller 构建
 #endif
 #ifndef InstalledMcp
   #error 缺少本次的 AI 助手入口
@@ -30,18 +26,18 @@
   #error 缺少安装文件清单
 #endif
 ; 和软件里的 APP_ID（app\gui.py）一致：系统通知最上面显示软件名、任务栏把固定的图标和打开的窗口认成同一个，都靠它
-#define AppUserModelID "VideoDownloader.App"
+#define AppUserModelID "DownPlayFusion.App"
 
 [Setup]
-; AppId 不要改：升级安装靠它认出是同一个软件
-AppId={{6F1E3C5A-8B2D-4C7E-9A41-2D5B7E0C9F13}
+; AppId 与上游 LinkDownloader 独立：升级安装靠它认出是同一个软件
+AppId={{8C3D9E41-5A2F-4B8E-9D1C-7F6A3B2E1D04}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
-AppPublisher=MoyerZhang-Claude
-AppPublisherURL=https://github.com/MoyerZhang-Claude/link-downloader
-AppSupportURL=https://github.com/MoyerZhang-Claude/link-downloader/issues
-AppUpdatesURL=https://github.com/MoyerZhang-Claude/link-downloader/releases
+AppPublisher=wonderhate (based on MoyerZhang-Claude/link-downloader)
+AppPublisherURL=https://github.com/wonderhate/downplay-fusion
+AppSupportURL=https://github.com/wonderhate/downplay-fusion/issues
+AppUpdatesURL=https://github.com/wonderhate/downplay-fusion/releases
 DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
@@ -49,7 +45,7 @@ DisableProgramGroupPage=yes
 DisableDirPage=no
 PrivilegesRequired=lowest
 OutputDir=dist\installer
-OutputBaseFilename=LinkDownloader-{#AppVersion}-windows-setup
+OutputBaseFilename=DownPlay-{#AppVersion}-windows-setup
 SetupIconFile=app\icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
@@ -80,6 +76,9 @@ Name: "desktopicon"; Description: "在桌面创建快捷方式"; GroupDescriptio
 Source: "{#Manifest}"; DestDir: "{app}\{#RuntimeDir}"; DestName: "installed-files.sha256"; Flags: ignoreversion
 Source: "{#SrcDir}\_internal\*"; DestDir: "{app}\{#RuntimeDir}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SrcDir}\ffmpeg\*"; DestDir: "{app}\{#RuntimeDir}\ffmpeg"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SrcDir}\runtime\*"; DestDir: "{app}\{#RuntimeDir}\runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SrcDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SrcDir}\PATCHES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#InstalledExe}"; DestDir: "{app}\{#RuntimeDir}"; DestName: "entry.new"; Flags: ignoreversion
 Source: "{#InstalledMcp}"; DestDir: "{app}\{#RuntimeDir}"; DestName: "mcp.new"; Flags: ignoreversion
 
@@ -102,7 +101,7 @@ Filename: "{cmd}"; Parameters: "/c exit"; Flags: runhidden; RunOnceId: "KillApp"
 Filename: "{cmd}"; Parameters: "/c exit"; Flags: runhidden; RunOnceId: "KillEngine"
 
 [Messages]
-chs.WelcomeLabel2=将在你的电脑上安装 [name/ver]。%n%n一个输入框，解析视频和网盘分享链接。%n%n设置、历史记录和登录信息保存在你的用户数据文件夹里，以后升级或重装都不会丢。
+chs.WelcomeLabel2=将在你的电脑上安装 [name/ver]。%n%n视频解析下载与内置弹幕播放（基于 LinkDownloader 与 DownPlay 融合）。%n%n设置、历史记录和登录信息保存在你的用户数据文件夹里，以后升级或重装都不会丢。
 ; 文件写不进去时弹的窗口：先说怎么办（原来只有一句「MoveFile 失败；错误代码 5。拒绝访问」，用户只好点「跳过」，装完打不开）
 chs.ErrorRenamingTemp=这个文件写不进去，多半是杀毒软件（360、火绒、电脑管家等）正在检查或者拦截它。%n%n请先点「重试」；还不行，就退出杀毒软件再点「重试」。%n不要点「跳过」：少了文件，软件会打不开。%n%n系统给的原因：
 chs.ErrorCreatingTemp=这个文件写不进去，多半是杀毒软件（360、火绒、电脑管家等）正在检查或者拦截它。%n%n请先点「重试」；还不行，就退出杀毒软件再点「重试」。%n不要点「跳过」：少了文件，软件会打不开。%n%n系统给的原因：
@@ -136,7 +135,7 @@ function ProcessPath(Process: THandle; Flags: Cardinal; Path: String; var Size: 
   external 'QueryFullProcessImageNameW@kernel32.dll stdcall';
 
 const
-  AppKey = '{6F1E3C5A-8B2D-4C7E-9A41-2D5B7E0C9F13}';
+  AppKey = '{8C3D9E41-5A2F-4B8E-9D1C-7F6A3B2E1D04}';
   NotInstalled = '这次没有安装，原来的版本没有动，还能用。';
 
 type
@@ -198,7 +197,9 @@ end;
 function EntryIn(const Dir: String): String;
 begin
   Result := AddBackslash(Dir) + '{#AppExe}';
+  #if OldAppExe != ""
   if not FileExists(Result) then Result := AddBackslash(Dir) + '{#OldAppExe}';
+  #endif
   if not FileExists(Result) or IsLink(Result) then Result := '';
 end;
 
@@ -396,7 +397,11 @@ begin
   repeat
     Result := '';
     if not GetOpenFileName('请选出你平时打开的那一份（桌面图标也行）', Result, Dir,
+      #if OldAppExe != ""
       '软件或者它的图标|{#AppExe};{#OldAppExe};*.lnk', 'exe') then
+      #else
+      '软件或者它的图标|{#AppExe};*.lnk', 'exe') then
+      #endif
     begin
       Result := '';
       Exit;
@@ -573,8 +578,12 @@ begin
       end;
     end;
   end;
-  if FileExists(Stage) or IsLink(Stage) or IsLink(Dir + '\{#AppExe}') or IsLink(Dir + '\{#OldAppExe}') then Exit;
-  Backup := Dir + '\LinkDownloader.previous-{#AppVersion}.exe';
+  if FileExists(Stage) or IsLink(Stage) or IsLink(Dir + '\{#AppExe}')
+     #if OldAppExe != ""
+     or IsLink(Dir + '\{#OldAppExe}')
+     #endif
+     then Exit;
+  Backup := Dir + '\DownPlay.previous-{#AppVersion}.exe';
   if IsLink(Backup) then Exit;
   Result := '这个文件夹里放的是免安装版，不能装在一起。请点「上一步」换一个文件夹。设置、历史记录和登录信息都会保留。';
   if (Exe <> '') and not Installed(Dir) then Exit;
@@ -668,6 +677,7 @@ begin
   if FileExists(Exe) and ((FileAttributes(Exe) and 1) <> 0) then SetFileAttributes(Exe, FileAttributes(Exe) and not 1);
   Swap(Pending, Exe);
   Activated := True;
+  #if OldAppExe != ""
   // 旧名字的入口也要收走（副本已经留好了），不然任务栏上固定的图标打开的还是旧版
   Exe := ExpandConstant('{app}\{#OldAppExe}');
   if FileExists(Exe) and not IsLink(Exe) then
@@ -675,6 +685,7 @@ begin
     if (FileAttributes(Exe) and 1) <> 0 then SetFileAttributes(Exe, FileAttributes(Exe) and not 1);
     DeleteFile(Exe);
   end;
+  #endif
 end;
 
 // AI 工具可能正连着旧的助手。运行中的 exe 不能覆盖，但可以改名：旧的照常用它自己那套运行库，下次连接就是新的。
@@ -754,8 +765,11 @@ var
 begin
   Name := Lowercase(FileName);
   if Pos('\', Name) = 0 then
-    Result := (Name = Lowercase('{#AppExe}')) or (Name = Lowercase('{#McpExe}')) or (Name = '{#OldAppExe}') or
-              (Pos('linkdownloader.previous-', Name) = 1)
+    Result := (Name = Lowercase('{#AppExe}')) or (Name = Lowercase('{#McpExe}')) or
+              #if OldAppExe != ""
+              (Name = Lowercase('{#OldAppExe}')) or
+              #endif
+              (Pos('downplay.previous-', Name) = 1)
   else if (Name = 'ffmpeg\ffmpeg.exe') or (Name = 'ffmpeg\ffprobe.exe') then
     Result := FileExists(Dir + '_internal\pan-engine.exe')
   else
@@ -824,7 +838,7 @@ begin
     RemoveDir(Dir + 'ffmpeg');
   end;
   for I := 0 to 9 do DelTree(Dir + '_internal-' + IntToStr(I) + '*', False, True, True);
-  DelTree(Dir + 'LinkDownloader.previous-*.exe', False, True, False);
+  DelTree(Dir + 'DownPlay.previous-*.exe', False, True, False);
   DelTree(Dir + 'is-??????????.tmp', False, True, False);      // 装到一半断电，安装程序自己的临时文件
   DeleteFile(Dir + '{#AppExe}');
   DeleteFile(Dir + '{#McpExe}');
