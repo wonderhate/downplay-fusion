@@ -50,6 +50,9 @@ class QueueDelegate(QStyledItemDelegate):
         self.queue = queue
         self.placeholder = make_icon("screen", 23, "muted")
 
+    def refresh_theme(self):
+        self.placeholder = make_icon("screen", 23, "muted")
+
     def sizeHint(self, option, index):
         return QSize(0, ROW_HEIGHT)
 
@@ -63,19 +66,19 @@ class QueueDelegate(QStyledItemDelegate):
         painter.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
         painter.setPen(Qt.PenStyle.NoPen)
         if isPlaying or state & (QStyle.StateFlag.State_MouseOver | QStyle.StateFlag.State_Selected):
-            painter.setBrush(QColor(COLORS["selection" if isPlaying else "field"]))
-            painter.drawRoundedRect(row, 7, 7)
+            painter.setBrush(QColor(COLORS["selection" if isPlaying else "hover"]))
+            painter.drawRoundedRect(row, 6, 6)
         if state & QStyle.StateFlag.State_HasFocus and self.queue.hasFocus():
-            painter.setPen(QPen(QColor(COLORS["accent"]), 1))
+            painter.setPen(QPen(QColor(COLORS["accent"]), 1.5))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(row.adjusted(.5, .5, -.5, -.5), 7, 7)
+            painter.drawRoundedRect(row.adjusted(.75, .75, -.75, -.75), 6, 6)
 
-        thumbnail = QRectF(row.left() + 7, row.center().y() - THUMB_HEIGHT / 2, THUMB_WIDTH, THUMB_HEIGHT)
+        thumbnail = QRectF(row.left() + 8, row.center().y() - THUMB_HEIGHT / 2, THUMB_WIDTH, THUMB_HEIGHT)
         self._drawPreview(painter, thumbnail, preview, option.font)
 
         name = str(index.data(Qt.ItemDataRole.DisplayRole)).replace("\n", " ")
-        left = thumbnail.right() + 11
-        width = max(0, round(row.right() - left - 9))
+        left = thumbnail.right() + 12
+        width = max(0, round(row.right() - left - 8))
         nameFont = QFont(option.font)
         nameFont.setWeight(QFont.Weight.DemiBold)
         nameFont.setPixelSize(13)
@@ -97,7 +100,7 @@ class QueueDelegate(QStyledItemDelegate):
 
     def _drawPreview(self, painter, rect, preview, font):
         clip = QPainterPath()
-        clip.addRoundedRect(rect, 5, 5)
+        clip.addRoundedRect(rect, 6, 6)
         painter.save()
         painter.setClipPath(clip)
         painter.fillRect(rect, QColor(COLORS["field"]))
@@ -117,13 +120,17 @@ class QueueDelegate(QStyledItemDelegate):
             small = QFont(font)
             small.setPixelSize(11)
             small.setWeight(QFont.Weight.DemiBold)
+            try:
+                small.setFeature(QFont.Tag("tnum"), 1)
+            except Exception:  # noqa: BLE001
+                pass
             painter.setFont(small)
             width = QFontMetrics(small).horizontalAdvance(timestamp) + 9
             badge = QRectF(rect.left() + 4, rect.bottom() - 19, width, 15)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 193))
-            painter.drawRoundedRect(badge, 3, 3)
-            painter.setPen(QColor(COLORS["text"]))
+            painter.drawRoundedRect(badge, 4, 4)
+            painter.setPen(QColor("#f5f5f2"))
             painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, timestamp)
         painter.restore()
 

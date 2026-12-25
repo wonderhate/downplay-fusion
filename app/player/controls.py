@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 from .comments import Filter, Rule, TYPE_LABELS, bounded, compile_rule, normalized, regex_error
 from .layout import Settings
+from app import theme as app_theme, ui as app_ui
 from .theme import COLORS, PlayerComboBox, checkbox, label
 
 
@@ -304,8 +305,8 @@ class Panel(QFrame):
         body = QWidget()
         body.setObjectName("panelPage")
         layout = QVBoxLayout(body)
-        layout.setContentsMargins(16, 14, 16, 16)
-        layout.setSpacing(10)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setSpacing(12)
         scroll.setWidget(body)
         return scroll, layout
 
@@ -314,9 +315,10 @@ class Panel(QFrame):
         widget = QWidget()
         col = QVBoxLayout(widget)
         col.setContentsMargins(0, 0, 0, 0)
-        col.setSpacing(1)
+        col.setSpacing(2)
         row = QHBoxLayout()
         caption, reading = label(title), label("", "value")
+        app_theme.apply_tabular_nums(reading)
         row.addWidget(caption, 1)
         row.addWidget(reading)
         slider = ClickSlider(Qt.Orientation.Horizontal)
@@ -356,6 +358,7 @@ class Panel(QFrame):
         caption = label(title)
         row.addWidget(caption, 1)
         widget = QSpinBox()
+        app_theme.apply_tabular_nums(widget)
         widget.setRange(minimum, maximum)
         widget.setSuffix(suffix)
         if zero:
@@ -419,7 +422,7 @@ class Panel(QFrame):
         detail = QWidget()
         sub_layout = QVBoxLayout(detail)
         sub_layout.setContentsMargins(0, 0, 0, 0)
-        sub_layout.setSpacing(7)
+        sub_layout.setSpacing(8)
         installed = frozenset(QFontDatabase.families())
         sub_layout.addLayout(self.choice("font", "字体", [
             (title, family) for title, family in FONTS
@@ -511,7 +514,7 @@ class Panel(QFrame):
         rule_files = QToolButton()
         rule_files.setText("规则文件")
         rule_files.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        menu = QMenu(rule_files)
+        menu = app_ui.style_menu(QMenu(rule_files))
         menu.addAction("导入规则文件…", self.import_rules)
         menu.addAction("导出规则文件…", self.export_rules)
         rule_files.setMenu(menu)
@@ -527,7 +530,7 @@ class Panel(QFrame):
         self.comments_page = page
         page.setObjectName("panelPage")
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(14, 12, 14, 14)
+        layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(8)
         self.search = QLineEdit()
         self.search.setPlaceholderText("搜索弹幕内容或发送者")
@@ -639,6 +642,9 @@ class Panel(QFrame):
     def rule_error(self, message):
         self.rule_status.setText(message)
         self.rule_status.setVisible(bool(message))
+        self.rule_text.setProperty("error", bool(message))
+        self.rule_text.style().unpolish(self.rule_text)
+        self.rule_text.style().polish(self.rule_text)
 
     def add_rule(self):
         text = self.rule_text.text().strip()

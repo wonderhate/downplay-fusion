@@ -11,7 +11,7 @@ from .config import ROOT
 from .theme import c
 
 
-COLUMN = 860        # 中间内容列的最大宽度
+COLUMN = 960        # 中间内容列的最大宽度（Fixed-wide 舒适区，<= 1296px）
 
 
 def reveal_in_explorer(path, inside=False):

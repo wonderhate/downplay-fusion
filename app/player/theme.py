@@ -1,113 +1,199 @@
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFontMetrics, QIcon, QPainter, QPainterPath, QPen, QPixmap, QTextLayout, QTextOption
-from PySide6.QtWidgets import QCheckBox, QComboBox, QLabel, QPushButton, QSizePolicy, QStyle, QStyleOptionComboBox, QToolButton
+from PySide6.QtWidgets import (
+    QCheckBox, QComboBox, QLabel, QPushButton, QSizePolicy, QStyle, QStyledItemDelegate,
+    QStyleOptionComboBox, QToolButton,
+)
+
+from app import theme as app_theme, ui as app_ui
 
 
 COLORS = {
-    "chrome": "#1b1e25", "panel": "#161920", "field": "#222631", "hover": "#303644",
-    "line": "#3b4251", "divider": "#2a2f39", "track": "#595f6e",
-    "text": "#f3f4f8", "muted": "#acb4c4", "faint": "#767f92",
-    "accent": "#a6b6ff", "accent_hover": "#c0ccff", "ink": "#151b2c", "matte": "#0e1015",
-    "warning": "#f4be8c", "selection": "#272f47", "black": "#000000",
+    "chrome": "#141414", "panel": "#232323", "field": "#262626", "hover": "#343434",
+    "menu": "#2d2d2d", "line": "#3f3f3f", "divider": "#2e2e2e", "track": "#383838",
+    "text": "#f5f5f2", "muted": "#999790", "faint": "#6e6c67",
+    "accent": "#d97757", "accent_hover": "#d9704c", "ink": "#ffffff", "matte": "#0e1015",
+    "warning": "#dcaa4f", "error": "#eb6263", "selection": "#382a25", "black": "#000000",
+    "on_stage": "#f5f5f2", "on_stage_muted": "#c2c1ba", "transport": "#0b0b0c",
 }
 
-CONTROLS_STYLE = """
-QWidget { color: %(text)s; font-family: "Microsoft YaHei UI", "Segoe UI"; font-size: 13px; }
+
+def sync_colors():
+    """将播放器语义色动态同步到主应用 app.theme.P（深浅色 / OLED 实时一致）。"""
+    p = app_theme.P
+    dark = app_theme.is_dark()
+    COLORS.update({
+        "chrome": p["sidebar"],
+        "panel": p["surface"],
+        "field": p["field"],
+        "hover": p["menu_hover"],
+        "menu": p["menu"],
+        "line": p["border_strong"],
+        "divider": p["border"],
+        "track": p["track"],
+        "text": p["text"],
+        "muted": p["text3"],
+        "faint": p["text4"],
+        "accent": p["brand"],
+        "accent_hover": p["accent_hover"],
+        "ink": p["on_accent"],
+        "matte": "#0e1015" if dark else "#18181b",
+        "warning": p["warn"],
+        "error": p["err"],
+        "selection": p["tint_accent"],
+        "black": "#000000",
+        "on_stage": "#f5f5f2",
+        "on_stage_muted": "#c2c1ba",
+        "transport": "#0b0b0c",
+    })
+    return COLORS
+
+
+def _controls_style():
+    p = app_theme.P
+    ic = app_theme.icon_paths()
+    data = dict(COLORS)
+    data.update({
+        "border_focus": p["border_focus"],
+        "press": p["press"],
+        "tint_err": p["tint_err"],
+        "check_icon": ic["check_on_accent"],
+        "check_menu": ic["check_menu"],
+        "chevron_right": ic["chevron_right"],
+    })
+    return ("""
+QWidget { color: %(text)s; font-family: "VDSans", "Microsoft YaHei UI", "Segoe UI"; font-size: 14px; }
 QLabel[role="muted"], QLabel[role="hint"] { color: %(muted)s; font-size: 12px; }
-QLabel[role="value"] { color: %(accent)s; font-size: 12px; }
+QLabel[role="value"] { color: %(accent)s; font-size: 12px; font-weight: 500; }
 QToolButton, QPushButton, QComboBox, QLineEdit, QSpinBox, QDoubleSpinBox {
-    border: 1px solid transparent; border-radius: 5px; background: %(field)s;
-    padding: 4px 8px; min-height: 19px;
+    border: 1px solid %(divider)s; border-radius: 6px; background: %(field)s; color: %(text)s;
+    padding: 0 10px; min-height: 30px; font-size: 14px; outline: none;
 }
-QToolButton[plain="true"], QPushButton[plain="true"] { background: transparent; padding: 3px 5px; }
+QToolButton[plain="true"], QPushButton[plain="true"] {
+    background: transparent; border: 1px solid transparent; padding: 0 8px;
+}
 QPushButton[variant="accent"] {
-    background: %(accent)s; color: %(ink)s; font-weight: 650; padding: 7px 15px;
+    background: %(accent)s; color: %(ink)s; border: none; font-weight: 600; padding: 0 16px; min-height: 32px;
 }
 QToolButton:hover, QPushButton:hover, QComboBox:hover, QLineEdit:hover, QSpinBox:hover, QDoubleSpinBox:hover {
-    background: %(hover)s;
+    background: %(hover)s; border-color: %(line)s;
 }
 QPushButton[variant="accent"]:hover { background: %(accent_hover)s; }
-QToolButton[plain="true"]:hover, QPushButton[plain="true"]:hover { background: %(field)s; }
+QToolButton[plain="true"]:hover, QPushButton[plain="true"]:hover { background: %(hover)s; border-color: transparent; }
 QToolButton:checked, QPushButton:checked {
-    background: %(selection)s; color: %(accent)s;
+    background: %(selection)s; color: %(accent)s; border-color: %(accent)s;
 }
-QToolButton[plain="true"]:checked, QPushButton[plain="true"]:checked { background: %(selection)s; }
-QToolButton:pressed, QPushButton:pressed { background: %(hover)s; }
+QToolButton[plain="true"]:checked, QPushButton[plain="true"]:checked {
+    background: %(selection)s; color: %(accent)s; border-color: transparent;
+}
+QToolButton:pressed, QPushButton:pressed { background: %(press)s; }
 QToolButton:focus, QPushButton:focus, QComboBox:focus, QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus,
 QCheckBox:focus, QToolButton[plain="true"]:focus, QPushButton[plain="true"]:focus {
-    border: 1px solid %(accent)s;
+    border: 2px solid %(border_focus)s;
 }
+QLineEdit[error="true"] { border: 1px solid %(error)s; background: %(tint_err)s; }
 QPushButton:disabled, QToolButton:disabled, QLineEdit:disabled, QComboBox:disabled, QCheckBox:disabled {
-    color: %(faint)s;
+    color: %(faint)s; background: transparent; border-color: %(divider)s;
 }
-QCheckBox { spacing: 6px; border: 1px solid transparent; border-radius: 4px; padding: 2px; }
-QMenu { background: %(chrome)s; color: %(text)s; border: 1px solid %(line)s; padding: 4px; }
-QMenu::item { padding: 6px 22px; border-radius: 4px; }
-QMenu::item:selected { background: %(selection)s; color: %(text)s; }
+QCheckBox {
+    spacing: 8px; border: 1px solid transparent; border-radius: 4px; padding: 4px 2px;
+    color: %(text)s; background: transparent; font-size: 14px;
+}
+QCheckBox::indicator {
+    width: 16px; height: 16px; border-radius: 4px;
+    border: 1px solid %(line)s; background: %(field)s;
+}
+QCheckBox::indicator:hover { border-color: %(accent)s; }
+QCheckBox::indicator:checked {
+    border: 1px solid %(accent)s; background: %(accent)s; image: url(%(check_icon)s);
+}
+QCheckBox::indicator:disabled { border-color: %(divider)s; background: transparent; }
+QMenu {
+    background: %(menu)s; color: %(text)s; border: 1px solid %(line)s; border-radius: 8px; padding: 4px;
+}
+QMenu::item { min-height: 28px; padding: 4px 24px 4px 10px; border-radius: 4px; color: %(text)s; }
+QMenu::item:selected { background: %(hover)s; color: %(text)s; }
 QMenu::item:disabled { color: %(faint)s; }
 QMenu::separator { height: 1px; background: %(divider)s; margin: 4px 8px; }
-QToolTip { background: %(chrome)s; color: %(text)s; border: 1px solid %(line)s; padding: 4px; }
-"""
-
-BASE_STYLE = (CONTROLS_STYLE + """
-QWidget#PlayerPage, QWidget#playerStage, QWidget#canvas, QFrame#transport { background: %(black)s; }
-QWidget#blank { background: %(matte)s; }
-QFrame#panel { background: %(panel)s; border-left: 1px solid %(divider)s; }
-QFrame#panel[flyout="true"] { border: 1px solid %(line)s; }
-QWidget#panelPage, QScrollArea, QScrollArea > QWidget > QWidget { background: %(panel)s; }
-QLabel[role="title"] { font-size: 16px; font-weight: 600; }
-QLabel[role="emptyTitle"] { font-size: 22px; font-weight: 600; }
-QLabel[role="warning"] { color: %(warning)s; font-size: 12px; }
-QLabel[role="section"] { font-size: 13px; font-weight: 600; }
-QLabel[role="time"] { font-size: 12px; color: %(muted)s; }
-QFrame[role="divider"] { background: %(divider)s; }
-QToolButton#sideGrip { background: %(field)s; border-radius: 5px; }
-QToolButton#sideGrip:hover { background: %(hover)s; }
-QCheckBox::indicator { width: 14px; height: 14px; }
-QComboBox { padding-right: 23px; }
-QComboBox::drop-down { background: transparent; border: 0; width: 21px; }
-QComboBox::down-arrow { width: 0; height: 0; }
-QFrame#volumeFlyout { background: %(chrome)s; border: 1px solid %(line)s; border-radius: 5px; }
-QFrame#transport QToolButton[plain="true"]:checked { background: transparent; }
-QFrame#transport QToolButton[plain="true"]:checked:hover { background: %(field)s; }
-QTabWidget::pane { border: 0; border-top: 1px solid %(divider)s; background: %(panel)s; }
-QTabWidget::tab-bar { left: 9px; }
-QTabBar::tab {
-    color: %(muted)s; padding: 5px 8px; margin: 8px 1px;
-    border: 1px solid transparent; border-radius: 5px; font-weight: 600;
+QMenu::indicator { width: 14px; height: 14px; padding-left: 6px; }
+QMenu::indicator:checked { image: url(%(check_menu)s); }
+QMenu::right-arrow { image: url(%(chevron_right)s); width: 12px; height: 12px; padding-right: 6px; }
+QToolTip {
+    background: %(menu)s; color: %(text)s; border: 1px solid %(line)s; border-radius: 6px;
+    padding: 4px 8px; font-size: 12px;
 }
-QTabBar::tab:hover { color: %(text)s; background: %(field)s; }
-QTabBar::tab:selected { color: %(accent)s; background: %(selection)s; }
+""") % data
+
+
+def build_base_style():
+    """构建与主应用当前主题完全同步的播放器样式表。"""
+    sync_colors()
+    return (_controls_style() + """
+QWidget#PlayerPage, QWidget#playerStage, QWidget#canvas { background: %(black)s; }
+QFrame#transport { background: %(transport)s; border-top: 1px solid #1f2228; }
+QWidget#blank { background: %(matte)s; }
+QWidget#blank QLabel { color: %(on_stage)s; }
+QWidget#blank QLabel[role="muted"] { color: %(on_stage_muted)s; }
+QFrame#panel { background: %(panel)s; border: none; border-left: 1px solid %(divider)s; }
+QFrame#panel[flyout="true"] { border: 1px solid %(line)s; border-radius: 8px; }
+QWidget#panelPage, QScrollArea, QScrollArea > QWidget > QWidget { background: %(panel)s; }
+QLabel[role="title"] { font-size: 16px; font-weight: 600; color: %(text)s; }
+QLabel[role="emptyTitle"] { font-size: 24px; font-weight: 600; color: %(on_stage)s; }
+QLabel[role="warning"] { color: %(warning)s; font-size: 12px; }
+QLabel[role="section"] { font-size: 14px; font-weight: 600; color: %(text)s; }
+QLabel[role="time"] { font-size: 12px; color: %(on_stage_muted)s; }
+QFrame[role="divider"] { background: %(divider)s; }
+QToolButton#sideGrip { background: rgba(20, 20, 22, 0.72); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 6px; padding: 0; }
+QToolButton#sideGrip:hover { background: rgba(40, 40, 44, 0.90); }
+QComboBox { padding-right: 26px; }
+QComboBox::drop-down { background: transparent; border: 0; width: 24px; }
+QComboBox::down-arrow { width: 0; height: 0; }
+QFrame#volumeFlyout { background: %(menu)s; border: 1px solid %(line)s; border-radius: 8px; }
+QFrame#volumeFlyout QLabel[role="time"] { color: %(muted)s; }
+QFrame#transport QToolButton[plain="true"], QFrame#transport QPushButton[plain="true"] { color: %(on_stage)s; padding: 0; }
+QFrame#transport QToolButton[plain="true"]:hover, QFrame#transport QPushButton[plain="true"]:hover { background: rgba(255, 255, 255, 0.12); }
+QFrame#transport QToolButton[plain="true"]:checked { background: transparent; color: %(accent)s; }
+QFrame#transport QToolButton[plain="true"]:checked:hover { background: rgba(255, 255, 255, 0.12); }
+QTabWidget::pane { border: 0; border-top: 1px solid %(divider)s; background: %(panel)s; }
+QTabWidget::tab-bar { left: 8px; }
+QTabBar::tab {
+    color: %(muted)s; padding: 6px 8px; margin: 8px 2px; font-size: 13px;
+    border: 1px solid transparent; border-radius: 6px; font-weight: 500;
+}
+QTabBar::tab:hover { color: %(text)s; background: %(hover)s; }
+QTabBar::tab:selected { color: %(accent)s; background: %(selection)s; font-weight: 600; }
 QTabBar::tab:focus { border-color: %(accent)s; }
 QScrollArea { border: 0; }
-QScrollBar:vertical { width: 6px; background: %(panel)s; border: 0; }
+QScrollBar:vertical { width: 6px; background: transparent; border: 0; }
 QScrollBar::handle:vertical { background: %(line)s; min-height: 24px; border-radius: 3px; }
 QScrollBar::handle:vertical:hover { background: %(faint)s; }
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; border: 0; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 QTableView, QListWidget {
-    background: %(matte)s; alternate-background-color: %(panel)s; border: 1px solid %(divider)s;
-    border-radius: 5px; selection-background-color: %(selection)s; selection-color: %(text)s;
-    gridline-color: %(line)s; outline: 0;
+    background: %(field)s; alternate-background-color: %(panel)s; border: none;
+    border-radius: 8px; selection-background-color: %(selection)s; selection-color: %(text)s;
+    gridline-color: %(divider)s; outline: 0; padding: 4px;
 }
-QTableView:focus, QListWidget:focus { border-color: %(accent)s; }
+QTableView:focus, QListWidget:focus { border: 1px solid %(accent)s; }
 QComboBox QAbstractItemView {
-    background: %(field)s; selection-background-color: %(selection)s; border: 1px solid %(line)s; outline: 0;
+    background: %(menu)s; color: %(text)s; selection-background-color: %(hover)s; selection-color: %(text)s;
+    border: 1px solid %(line)s; border-radius: 8px; padding: 4px; outline: 0;
 }
-QTableView::item, QListWidget::item { padding: 5px; }
+QComboBox QAbstractItemView::item { min-height: 30px; padding: 0 10px; border-radius: 4px; }
+QComboBox QAbstractItemView::item:hover, QComboBox QAbstractItemView::item:selected { background: %(hover)s; }
+QTableView::item, QListWidget::item { padding: 6px 8px; border-radius: 4px; }
 QHeaderView::section {
-    color: %(muted)s; background: %(field)s; border: none; border-bottom: 1px solid %(line)s;
-    padding: 6px 5px;
+    color: %(muted)s; background: %(panel)s; border: none; border-bottom: 1px solid %(divider)s;
+    padding: 6px 6px; font-size: 12px;
 }
-QFrame#playerTopBar { background: %(chrome)s; border-bottom: 1px solid %(divider)s; }
-QListWidget#queue { background: %(panel)s; border: 0; }
+QFrame#playerTopBar { background: %(chrome)s; border: none; border-bottom: 1px solid %(divider)s; }
+QListWidget#queue { background: %(panel)s; border: 0; padding: 0; }
 """) % COLORS
 
-CHROME_STYLE = (CONTROLS_STYLE + """
-MSFluentTitleBar { background: %(chrome)s; border-bottom: 1px solid %(divider)s; }
-TitleBarButton { qproperty-normalColor: %(text)s; qproperty-hoverColor: %(text)s; }
-MinimizeButton, MaximizeButton { qproperty-pressedColor: %(text)s; }
-""") % COLORS
+
+BASE_STYLE = build_base_style()
+CONTROLS_STYLE = _controls_style()
+CHROME_STYLE = BASE_STYLE
 
 
 def label(text="", role=""):
@@ -132,7 +218,25 @@ def checkbox(text):
 class PlayerComboBox(QComboBox):
     def __init__(self):
         super().__init__()
+        self.setItemDelegate(QStyledItemDelegate(self))
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedHeight(32)
         self._arrow = make_icon("chevron-down", 14, "muted")
+
+    def showPopup(self):
+        v = self.view()
+        bar = v.verticalScrollBar().sizeHint().width() if self.count() > self.maxVisibleItems() else 0
+        v.setMinimumWidth(min(360, max(self.width(), v.sizeHintForColumn(0) + 20 + bar)))
+        app_ui.style_combo_popup(self)
+        super().showPopup()
+        popup = v.window()
+        if popup is not None and popup is not self.window():
+            pos = popup.pos()
+            scr = self.screen().availableGeometry() if self.screen() else None
+            new_y = pos.y() + 4
+            if scr is not None and new_y + popup.height() > scr.bottom():
+                new_y = pos.y() - 4
+            popup.move(pos.x(), new_y)
 
     def paintEvent(self, event):
         super().paintEvent(event)
@@ -141,6 +245,7 @@ class PlayerComboBox(QComboBox):
         rect = self.style().subControlRect(
             QStyle.ComplexControl.CC_ComboBox, option, QStyle.SubControl.SC_ComboBoxArrow, self,
         )
+        self._arrow = make_icon("chevron-down", 14, "muted")
         painter = QPainter(self)
         self._arrow.paint(painter, rect, mode=QIcon.Mode.Normal if self.isEnabled() else QIcon.Mode.Disabled)
         painter.end()
@@ -288,5 +393,6 @@ def icon_button(name, description, *, checkable=False):
     button.setAccessibleName(description)
     button.setCheckable(checkable)
     button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-    button.setFixedSize(34, 34)
+    button.setCursor(Qt.CursorShape.PointingHandCursor)
+    button.setFixedSize(32, 32)
     return button

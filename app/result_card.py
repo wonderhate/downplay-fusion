@@ -66,13 +66,13 @@ class ResultCard(Card):
     """一条解析结果：上半部分随解析状态重建，下半部分是这个视频的下载进度（一直保留）。"""
 
     def __init__(self):
-        super().__init__(radius=16)
+        super().__init__(radius=12)
         self.v = QVBoxLayout(self)
-        self.v.setContentsMargins(14, 14, 16, 14)
+        self.v.setContentsMargins(16, 16, 16, 16)
         self.v.setSpacing(12)
         self.body = None
         self.tasks = QVBoxLayout()
-        self.tasks.setSpacing(10)
+        self.tasks.setSpacing(8)
         self.v.addLayout(self.tasks)
 
     def event(self, e):

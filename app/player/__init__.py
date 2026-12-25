@@ -45,8 +45,8 @@ def _apply_fullscreen(win, page, enabled: bool) -> None:
             sidebar.hide()
         if side_grip is not None:
             side_grip.hide()
-        if frameless is not None and hasattr(frameless, 'caption'):
-            frameless.caption.hide()
+        if frameless is not None and getattr(frameless, 'buttons', None) is not None:
+            frameless.buttons.hide()
         win.showFullScreen()
         page.setFullscreen(True)
     else:
@@ -57,8 +57,8 @@ def _apply_fullscreen(win, page, enabled: bool) -> None:
         if side_grip is not None and not getattr(win.settings, 'sidebar_collapsed', False):
             side_grip.show()
             side_grip.place()
-        if frameless is not None and hasattr(frameless, 'caption'):
-            frameless.caption.show()
+        if frameless is not None and getattr(frameless, 'buttons', None) is not None:
+            frameless.buttons.show()
 
 
 def _get_page(win):
@@ -98,6 +98,12 @@ def on_page_changed(win, page_key: str) -> None:
     page = _get_page(win)
     if page is not None:
         page.setActive(page_key == 'player')
+
+
+def on_theme_changed(win) -> None:
+    page = _get_page(win)
+    if page is not None and hasattr(page, 'apply_theme'):
+        page.apply_theme()
 
 
 def shutdown(win) -> None:

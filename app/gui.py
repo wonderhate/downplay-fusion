@@ -127,6 +127,7 @@ class MainWindow(CloudMixin, PanMixin, TgMixin, SniffMixin, UpdateMixin, BiliMix
         self.nav_new: NavItem
         self.nav_search: NavItem
         self.nav_tasks: NavItem
+        self.nav_player: NavItem
         self.nav_hist: NavItem
         self.navs: dict
         self.side_lists: QWidget
@@ -437,6 +438,8 @@ class MainWindow(CloudMixin, PanMixin, TgMixin, SniffMixin, UpdateMixin, BiliMix
             self._pick_history(False)
         self.page = page
         self.stack.setCurrentWidget(self.pages[page])
+        if getattr(self, 'notice', None) is not None:
+            self.notice.set_suppressed(page == 'player')
         player.on_page_changed(self, page)
         for key, n in self.navs.items():
             n.setChecked(key == page)
@@ -510,9 +513,9 @@ class MainWindow(CloudMixin, PanMixin, TgMixin, SniffMixin, UpdateMixin, BiliMix
     def _page_header(self, title, right_widgets=(), sub=None):
         w = clear_widget()
         v = QVBoxLayout(w)
-        # 大标题放在标题栏那一行（TITLE_H）下面再空 12px：窗口窄时右边的按钮正好在最小化 / 关闭下面，不能挨着
-        v.setContentsMargins(0, TITLE_H + 12, 0, 12)
-        v.setSpacing(6)
+        # 大标题放在标题栏那一行（TITLE_H）下面再空 16px（8px 主节奏）
+        v.setContentsMargins(0, TITLE_H + 16, 0, 16)
+        v.setSpacing(8)
         h = QHBoxLayout()
         h.setSpacing(8)
         h.addWidget(label(title, 'pageTitle'))
@@ -538,7 +541,7 @@ class MainWindow(CloudMixin, PanMixin, TgMixin, SniffMixin, UpdateMixin, BiliMix
         col = clear_widget()
         self.task_list = QVBoxLayout(col)
         self.task_list.setContentsMargins(0, 4, 0, 24)
-        self.task_list.setSpacing(10)
+        self.task_list.setSpacing(12)
         self.tasks_empty = self._empty_state('还没有下载任务', '在「解析新链接」里粘贴视频、网盘或 Telegram 链接')
         self.task_list.addWidget(self.tasks_empty)
         self.task_list.addStretch(1)
@@ -579,9 +582,9 @@ class MainWindow(CloudMixin, PanMixin, TgMixin, SniffMixin, UpdateMixin, BiliMix
             ui.mark_tip(label('解析、下载的详细过程和报错。反馈问题时可以把这里的内容发过去'
                               f'（QQ 交流群 {help_guide.QQ_GROUP}，或 GitHub）。登录信息已经打码。', 'meta')))
         v.addWidget(centered(head, COLUMN, (32, 0, 32, 0)))
-        card = Card(radius=14)
+        card = Card(radius=12)
         cl = QVBoxLayout(card)
-        cl.setContentsMargins(10, 8, 6, 8)
+        cl.setContentsMargins(12, 12, 8, 12)
         cl.addWidget(self.log_view)
         holder = clear_widget()
         hl = QVBoxLayout(holder)
@@ -649,6 +652,7 @@ class MainWindow(CloudMixin, PanMixin, TgMixin, SniffMixin, UpdateMixin, BiliMix
         for tv in list(self.task_views.values()) + list(self.task_lines.values()):
             if shiboken6.isValid(tv):
                 tv.refresh(force=True)
+        player.on_theme_changed(self)
         if self.page == 'history':
             self._refresh_history()
         for w in QApplication.allWidgets():

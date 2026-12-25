@@ -80,6 +80,15 @@
 - **图标来源**：沿用上游 `MoyerZhang-Claude/link-downloader` 的 `app/icon.ico`（「星芒落点」，`wonderhate/down-play` 仓库无独立应用 `.ico`）。
 - **GPL 署名保留**：完整保留根目录 `LICENSE`、`PATCHES.md`、`notices/` 离线许可及「关于」页上游署名，未作删减。
 
+## 前端设计规范重构（2026-12-25）
+
+依据《Antigravity 前端设计规范》（模式 A｜Windows Qt）完成主界面与内置播放器统一重构（无新增第三方依赖）：
+- `app/theme.py`：4 级语义海拔（`LIGHT` / `DARK` / `OLED`）、5 档字阶（正文 14px / 标题 20·24px / 问候 32px）、32px 等高控件与 6px 圆角、7 态状态机（Rest/Hover/Pressed/Focus/Disabled/Loading/Error）、同心圆角下拉与菜单（8px-4px=4px）、`icon_paths()` 高清 3× 矢量图标导出、`apply_tabular_nums()` OpenType `tnum=1` 等宽数字。
+- `app/titlebar.py` / `app/ui_kit.py`：`TITLE_H` 36 → 40（8px 节奏居中容纳 32px 按钮）；`COLUMN` 860 → 960。
+- `app/ui.py`：新增 `style_popup_window()` / `style_menu()` / `style_combo_popup()` 实现无边框透明外角 + 实体 8px 圆角下拉与菜单（避免通配选择器级联清空底板）；`NoticeBar` 增加 `set_suppressed()` 支持播放页与设置弹窗暂避及恢复；`Toggle` 动效 110ms、`Toast` 进场 150ms OutCubic / 退场 100ms InCubic；`IconButton` / `SelectButton` / `NavItem` / `SideHeader` / `Card` / `Composer` / `Segmented` / `Overlay` / `Dialog` 圆角与热区统一。
+- `app/gui.py` / `app/sidebar.py` / `app/task_views.py` / `app/result_card.py` / `app/results_page.py` / `app/history_page.py` / `app/settings_dialog.py`：补 `nav_player` 声明、接入 `NoticeBar` 切页/弹窗暂避与播放器主题同步、对齐 4/8px 节奏与 32px 等高控件、`tabular-nums`、历史菜单置顶「在内置播放器中播放」、热键输入框 `error` 校验态。
+- `app/player/`（`__init__.py`, `theme.py`, `page.py`, `controls.py`, `queue_view.py`）：动态接入 `app.theme.P` 实现深浅色/OLED 同步；修复「智能防挡人像」等复选框对勾不显（复用 `check_on_accent` 矢量图标）；所有 `QMenu` 与 `PlayerComboBox` 改用无边框透明圆角弹窗；修复 `_apply_fullscreen` 中 `frameless.caption` → `frameless.buttons` Bug；右侧栏调宽至 `344px` 使 4 个 Tab 完整显示无裁切；正则规则校验失败标红 `error` 态。
+
 ## 同步上游建议
 
 1. `git fetch upstream`

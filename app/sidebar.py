@@ -24,10 +24,10 @@ class SidebarMixin:
         v = QVBoxLayout(sb)
         # 右边不留边距：中间的滚动区一直伸到侧边栏右边缘，滚动条就在最右边那 10px 里（和 Claude 一样）；
         # 最上面一行、左下角的头像各自在右边留 10px。最上面一行放在标题栏那一行（TITLE_H）的正中
-        v.setContentsMargins(10, (TITLE_H - 32) // 2, 0, 10)
+        v.setContentsMargins(8, (TITLE_H - 32) // 2, 0, 8)
         v.setSpacing(0)
         top = QHBoxLayout()
-        top.setContentsMargins(6, 0, 10, 0)
+        top.setContentsMargins(8, 0, 8, 0)
         top.setSpacing(8)
         self.side_spark = Spark(24)
         self.brand = ElidedLabel(APP_NAME, 'brandName')      # 侧边栏窄、字号大时显示省略号，不被硬切掉
@@ -39,7 +39,7 @@ class SidebarMixin:
         top.addWidget(self.collapse_btn)
         self.side_top = top
         v.addLayout(top)
-        v.addSpacing(10)
+        v.addSpacing(8)
         # 「解析新链接 / 搜索 / 下载 / 历史记录」和下面的分区、最近下载在同一个滚动区里，一起滚（和 Claude 侧边栏一样）
         side = clear_widget()
         sl = QVBoxLayout(side)
@@ -72,8 +72,8 @@ class SidebarMixin:
         sl.addStretch(1)
         side_lists = self.side_lists
         sl = QVBoxLayout(side_lists)
-        sl.setContentsMargins(0, 14, 0, 4)
-        sl.setSpacing(1)
+        sl.setContentsMargins(0, 16, 0, 4)
+        sl.setSpacing(2)
         extra = self.settings.extra
         self.sec_headers, self.sec_boxes = {}, {}
         for kind, title, key in ((VIDEO, '视频分区', 'sections_open'), (PAN, '网盘分区', 'pan_sections_open')):
@@ -86,9 +86,9 @@ class SidebarMixin:
             sec = clear_widget()
             box = QVBoxLayout(sec)
             box.setContentsMargins(0, 0, 0, 0)
-            box.setSpacing(1)
+            box.setSpacing(2)
             sl.addWidget(sec)
-            sl.addSpacing(10)
+            sl.addSpacing(12)
             self.sec_headers[kind], self.sec_boxes[kind] = head, box
         self.recent_header = ui.SideHeader('最近下载', extra.get('recents_open', True))
         self.recent_header.toggled_open.connect(lambda on: self._toggle_side('recents_open', on))

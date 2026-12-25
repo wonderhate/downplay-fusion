@@ -72,16 +72,16 @@ class ResultsPage:
         hh.addWidget(self.parse_status)
         hh.addSpacing(4)
         self.retry_btn = button('', self._retry_failed, tip='没解析成功的链接全部重新解析一遍（比如忘了开代理、断网、被网站限制）', icon='refresh')
-        self.retry_btn.setProperty('compact', True)
-        self.retry_btn.setFixedHeight(30)
+        self.retry_btn.setProperty('compact', False)
+        self.retry_btn.setFixedHeight(32)
         self.retry_btn.hide()           # 失败两个以上才出现（见 _do_update_res_label）
         hh.addWidget(self.retry_btn)
-        clear_btn = IconButton('trash', '清空解析结果', size=30, icon_size=17)
+        clear_btn = IconButton('trash', '清空解析结果', size=32, icon_size=17)
         clear_btn.clicked.connect(self._clear_results)
         hh.addWidget(clear_btn)
         all_btn = button('全部下载', self._download_all, 'primary', '按每张卡片的选择全部下载（视频按选好的清晰度，网盘按勾选的文件）', 'download')
-        all_btn.setProperty('compact', True)      # 标题栏只有 36px 高：用矮一点的按钮
-        all_btn.setFixedHeight(30)
+        all_btn.setProperty('compact', False)
+        all_btn.setFixedHeight(32)
         self.download_all_btn = all_btn
         hh.addWidget(all_btn)
         self.parse_head = head
@@ -208,14 +208,14 @@ class ResultsPage:
     def _build_clip_bar(self):
         bar = Card(radius=12)
         h = QHBoxLayout(bar)
-        h.setContentsMargins(12, 6, 6, 6)
+        h.setContentsMargins(12, 8, 8, 8)
         h.setSpacing(8)
         self.clip_icon = QLabel()
         h.addWidget(self.clip_icon)
         self.clip_label = ElidedLabel('', 'metaStrong')
         h.addWidget(self.clip_label, 1)
         h.addWidget(button('解析', self._parse_clip, 'primary'))
-        x = IconButton('x', '忽略', size=30, icon_size=16)
+        x = IconButton('x', '忽略', size=32, icon_size=16)
         x.clicked.connect(self._hide_clip_bar)
         h.addWidget(x)
         bar.setContentsMargins(Composer.SHADOW, 0, Composer.SHADOW, 0)
@@ -691,13 +691,13 @@ class ResultsPage:
         h = QHBoxLayout(body)
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(16)
-        cover = CoverView(176, 99, radius=10)
+        cover = CoverView(176, 99, radius=8)
         cover.clicked.connect(lambda: self._preview_cover(token))
         row.cover, row.combo, row.badge, row.dl_btn, row.spark, row.dm_tag = cover, None, None, None, None, None
         row.status_label = None
         h.addWidget(cover, 0, Qt.AlignTop)
         col = QVBoxLayout()
-        col.setSpacing(7)
+        col.setSpacing(8)
         h.addLayout(col, 1)
 
         if row.state == 'ok':
@@ -803,7 +803,7 @@ class ResultsPage:
         col.addStretch(1)
 
         act = QHBoxLayout()
-        act.setSpacing(4)
+        act.setSpacing(8)
         combo = Combo()
         shown = v.options
         if self.settings.preset in AUDIO_PRESETS:      # 「全部仅音频」：列表里只放音频
@@ -819,6 +819,7 @@ class ResultsPage:
             combo.addItem(icons.icon('lock', c('text3'), 16), f'{v.locked}（{need}）')
             combo.model().item(combo.count() - 1).setEnabled(False)
             combo.setToolTip(f'未解锁的清晰度：{v.locked}')
+        combo.setFixedHeight(32)
         combo.setMinimumWidth(200)
         combo.setMaximumWidth(380)
         combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
@@ -842,7 +843,7 @@ class ResultsPage:
                 continue            # 图文没有「片段」；封面就是第一张图，下载时一起存
             if live and icon == 'scissors':
                 continue
-            b = IconButton(icon, tip, size=34, icon_size=18)
+            b = IconButton(icon, tip, size=32, icon_size=18)
             if slot:
                 b.clicked.connect(slot)
             else:
@@ -852,9 +853,9 @@ class ResultsPage:
                 b.setEnabled(False)
                 b.setToolTip('这个视频没有封面')
             act.addWidget(b)
-        act.addSpacing(4)
         dl = button('录制' if live else '下载', lambda: self._download_row(token), 'primary',
                     icon='record' if live else 'download')
+        dl.setFixedHeight(32)
         row.dl_btn = dl
         act.addWidget(dl)
         col.addLayout(act)

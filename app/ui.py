@@ -295,7 +295,7 @@ class _HoverButton(QAbstractButton):
 class IconButton(_HoverButton):
     """方形图标按钮。variant: ghost（默认，悬停才有底色）/ outline / accent（陶土橙）/ primary（深色）"""
 
-    def __init__(self, icon, tip='', size=32, icon_size=18, variant='ghost', radius=8, parent=None):
+    def __init__(self, icon, tip='', size=32, icon_size=18, variant='ghost', radius=6, parent=None):
         super().__init__(parent)
         self._icon, self.variant, self.icon_px, self.radius = icon, variant, icon_size, radius
         self.setFixedSize(size, size)
@@ -338,6 +338,10 @@ class IconButton(_HoverButton):
             p.setPen(QPen(border, 1))
             p.setBrush(Qt.NoBrush)
             p.drawRoundedRect(r, self.radius, self.radius)
+        if self.hasFocus():
+            p.setPen(QPen(c('border_focus'), 2))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), self.radius, self.radius)
         s = self.icon_px
         icons.paint(p, self._icon, QRectF((self.width() - s) / 2, (self.height() - s) / 2, s, s), fg,
                     2.0 if v in ('accent', 'primary') else 1.75)
@@ -397,11 +401,11 @@ class Chip(_HoverButton):
 class SelectButton(_HoverButton):
     """文字 + 下拉箭头（像 Claude 输入框下方的模型选择）。点击时调用 on_click 弹出菜单。"""
 
-    def __init__(self, text='', icon=None, tip='', parent=None, font_px=13):
+    def __init__(self, text='', icon=None, tip='', parent=None, font_px=14):
         super().__init__(parent)
         self._icon = icon
         self.setFont(px_font(font_px))
-        self.setFixedHeight(30)
+        self.setFixedHeight(32)
         self.setText(text)
         if tip:
             self.setToolTip(tip)
@@ -414,7 +418,7 @@ class SelectButton(_HoverButton):
 
     def sizeHint(self):
         fm = QFontMetrics(self.font())
-        return QSize(16 + (22 if self._icon else 0) + min(fm.horizontalAdvance(self.text()), 260) + 22, 30)
+        return QSize(16 + (22 if self._icon else 0) + min(fm.horizontalAdvance(self.text()), 260) + 22, 32)
 
     def paintEvent(self, e):
         p = QPainter(self)
@@ -423,11 +427,11 @@ class SelectButton(_HoverButton):
         if hov or self.isDown():
             p.setPen(Qt.NoPen)
             p.setBrush(c('press' if self.isDown() else 'hover'))
-            p.drawRoundedRect(QRectF(self.rect()), 8, 8)
+            p.drawRoundedRect(QRectF(self.rect()), 6, 6)
         fg = c('text' if hov else 'text2')
         x = 8
         if self._icon:
-            icons.paint(p, self._icon, QRectF(x, 7, 16, 16), c('text2' if hov else 'text3'))
+            icons.paint(p, self._icon, QRectF(x, 8, 16, 16), c('text2' if hov else 'text3'))
             x += 22
         p.setFont(self.font())
         p.setPen(fg)
@@ -435,7 +439,7 @@ class SelectButton(_HoverButton):
         avail = self.width() - x - 24
         p.drawText(QRectF(x, 0, avail, self.height()), int(Qt.AlignVCenter | Qt.AlignLeft),
                    fm.elidedText(self.text(), Qt.ElideMiddle, avail))
-        icons.paint(p, 'chevron_down', QRectF(self.width() - 21, 8, 14, 14), c('text3'))
+        icons.paint(p, 'chevron_down', QRectF(self.width() - 21, 9, 14, 14), c('text3'))
 
 
 class NavItem(_HoverButton):
@@ -489,7 +493,7 @@ class NavItem(_HoverButton):
         if on or hov or self.isDown():
             p.setPen(Qt.NoPen)
             p.setBrush(c('selected') if on else c('press') if self.isDown() else c('hover'))
-            p.drawRoundedRect(r, 8, 8)
+            p.drawRoundedRect(r, 6, 6)
         x = (self.width() - 20) / 2 if self.collapsed else 9
         iy = (self.height() - 20) / 2
         if self.special:
@@ -542,13 +546,13 @@ class SideHeader(_HoverButton):
         super().__init__(parent)
         self.setText(text)
         self.open = open_
-        self.setFixedHeight(side_h(30))
+        self.setFixedHeight(side_h(32))
         self.setFont(px_font(12, area='side'))
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.clicked.connect(self._flip)
         self.plus = None
         if plus_tip:
-            self.plus = IconButton('plus', plus_tip, size=26, icon_size=16, radius=7, parent=self)
+            self.plus = IconButton('plus', plus_tip, size=28, icon_size=16, radius=6, parent=self)
 
     def _flip(self):
         self.open = not self.open
@@ -582,9 +586,9 @@ class TreeBox(QWidget):
 # ---------------------------------------------------------------- 容器与小部件
 
 class Card(QFrame):
-    """圆角卡片：白底（深色模式为深灰）+ 细边框。"""
+    """圆角卡片：Surface 海拔底色 + 极细单边界描边（规范默认 12px 圆角）。"""
 
-    def __init__(self, radius=14, fill='surface', border='border', parent=None):
+    def __init__(self, radius=12, fill='surface', border='border', parent=None):
         super().__init__(parent)
         self.radius, self.fill, self.border = radius, fill, border
 
@@ -665,7 +669,7 @@ class Toggle(_HoverButton):
         self.setFixedSize(38, 22)
         self._pos = 1.0 if checked else 0.0
         self._anim = QPropertyAnimation(self, b'knob', self)
-        self._anim.setDuration(140)
+        self._anim.setDuration(110)
         self._anim.setEasingCurve(QEasingCurve.OutCubic)
         self.toggled.connect(self._animate)
 
@@ -720,13 +724,14 @@ class Segmented(QWidget):
     def __init__(self, options, current, parent=None):
         super().__init__(parent)
         h = QHBoxLayout(self)
-        h.setContentsMargins(3, 3, 3, 3)
+        h.setContentsMargins(2, 2, 2, 2)
         h.setSpacing(2)
         self.group = QButtonGroup(self)
         self.group.setExclusive(True)
         self.buttons = {}
         for key, icon, tip in options:
-            b = IconButton(icon, tip, size=30, icon_size=17, radius=7)
+            # 同心圆角：外 8px - 内距 2px = 内 6px
+            b = IconButton(icon, tip, size=32, icon_size=17, radius=6)
             b.setCheckable(True)
             b.setChecked(key == current)
             b.clicked.connect(lambda _=False, k=key: self.changed.emit(k))
@@ -739,7 +744,7 @@ class Segmented(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(QPen(c('border_strong'), 1))
         p.setBrush(Qt.NoBrush)
-        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10)
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
 
 
 class Avatar(QWidget):
@@ -1439,7 +1444,7 @@ class IconTag(QWidget):
 
 
 class Combo(QComboBox):
-    """下拉框：下拉列表用圆角高亮的样式（需要 QStyledItemDelegate 才会套用样式表）。"""
+    """下拉框：无边框透明圆角下拉面板（外 8px - 内距 4px = 悬停条 4px）。"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1464,11 +1469,20 @@ class Combo(QComboBox):
         p.drawControl(QStyle.ControlElement.CE_ComboBoxLabel, opt)
 
     def showPopup(self):
-        # 展开的列表不比最长的一项窄（窗口窄时下拉框也窄，不然在列表里还是看不全）
+        # 展开的列表不比最长的一项窄，同时配置无边框透明圆角容器并留出 4px 呼吸间距
         v = self.view()
         bar = v.verticalScrollBar().sizeHint().width() if self.count() > self.maxVisibleItems() else 0
-        v.setMinimumWidth(min(560, max(self.width() - 2, v.sizeHintForColumn(0) + 12 + bar)))
+        v.setMinimumWidth(min(560, max(self.width(), v.sizeHintForColumn(0) + 20 + bar)))
+        style_combo_popup(self)
         super().showPopup()
+        popup = v.window()
+        if popup is not None and popup is not self.window():
+            pos = popup.pos()
+            scr = self.screen().availableGeometry() if self.screen() else None
+            new_y = pos.y() + 4
+            if scr is not None and new_y + popup.height() > scr.bottom():
+                new_y = pos.y() - 4
+            popup.move(pos.x(), new_y)
 
 
 # ---------------------------------------------------------------- 输入框
@@ -1515,8 +1529,8 @@ class Composer(QWidget):
         self.min_lines = 2
         s = self.SHADOW
         v = QVBoxLayout(self)
-        v.setContentsMargins(s + 16, s + 14, s + 12, s + 12)
-        v.setSpacing(10)
+        v.setContentsMargins(s + 16, s + 12, s + 12, s + 12)
+        v.setSpacing(8)
         self.edit = _Edit()
         self.edit.setObjectName('composer')
         self.edit.setPlaceholderText(placeholder)
@@ -1530,17 +1544,18 @@ class Composer(QWidget):
         self.edit.focus_changed.connect(self.update)
         v.addWidget(self.edit)
         self.bar = QHBoxLayout()
-        self.bar.setSpacing(6)
-        self.plus = IconButton('plus', '更多', size=32, icon_size=18, variant='outline', radius=9)
+        self.bar.setSpacing(8)
+        # 同心圆角：外 12px - 内距 12px -> 内部按钮 6px
+        self.plus = IconButton('plus', '更多', size=32, icon_size=18, variant='outline', radius=6)
         self.bar.addWidget(self.plus)
         self.left = QHBoxLayout()
-        self.left.setSpacing(6)
+        self.left.setSpacing(8)
         self.bar.addLayout(self.left)
         self.bar.addStretch(1)
         self.right = QHBoxLayout()
-        self.right.setSpacing(6)
+        self.right.setSpacing(8)
         self.bar.addLayout(self.right)
-        self.send = IconButton('arrow_up', '解析（Enter）', size=32, icon_size=18, variant='accent', radius=9)
+        self.send = IconButton('arrow_up', '解析（Enter）', size=32, icon_size=18, variant='accent', radius=6)
         self.send.clicked.connect(self._submit)
         self.bar.addWidget(self.send)
         v.addLayout(self.bar)
@@ -1583,7 +1598,7 @@ class Composer(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         s = self.SHADOW
         r = QRectF(self.rect()).adjusted(s, s, -s, -s)
-        rad = 20
+        rad = 12
         sh = c('shadow')
         base = sh.alphaF()
         p.setPen(Qt.NoPen)
@@ -1594,7 +1609,7 @@ class Composer(QWidget):
             p.drawRoundedRect(r.adjusted(-i * 0.8, -i * 0.4 + 2, i * 0.8, i + 2), rad + i * 0.6, rad + i * 0.6)
         p.setBrush(c('surface'))
         focus = self.edit.hasFocus()
-        p.setPen(QPen(c('border_strong') if focus else c('border'), 1))
+        p.setPen(QPen(c('border_focus') if focus else c('border'), 2 if focus else 1))
         p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), rad, rad)
 
 
@@ -1609,9 +1624,9 @@ class Toast(QWidget):
         self.hide()
         self._text, self._kind, self._opacity = '', 'info', 0.0
         self.bottom = 120
-        self.setFont(px_font(13, 500))
+        self.setFont(px_font(14, 500))
         self._anim = QPropertyAnimation(self, b'opacity', self)
-        self._anim.setDuration(160)
+        self._anim.setDuration(150)
         self._anim.setEasingCurve(QEasingCurve.OutCubic)
         self._anim.finished.connect(self._anim_done)
         self._timer = QTimer(self)
@@ -1648,6 +1663,9 @@ class Toast(QWidget):
 
     def _fade(self, target):
         self._anim.stop()
+        entering = target > self._opacity
+        self._anim.setDuration(150 if entering else 100)
+        self._anim.setEasingCurve(QEasingCurve.OutCubic if entering else QEasingCurve.InCubic)
         self._anim.setStartValue(self._opacity)
         self._anim.setEndValue(target)
         self._anim.start()
@@ -1663,7 +1681,7 @@ class Toast(QWidget):
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         p.setPen(Qt.NoPen)
         p.setBrush(c('tooltip'))
-        p.drawRoundedRect(r, 12, 12)
+        p.drawRoundedRect(r, 8, 8)
         icon, role = {'ok': ('check_circle', 'ok'), 'error': ('alert', 'err')}.get(self._kind, ('info', None))
         col = c('on_tooltip', 0.75)
         if role:     # 提示底色和主题相反：浅色主题是深底，用亮一点的绿/红；深色主题是浅底，用深一点的
@@ -1676,39 +1694,63 @@ class Toast(QWidget):
 
 
 class NoticeBar(Card):
-    """窗口底部的常驻提示条：一句话 + 一个操作按钮 + 关闭。不像 Toast 会自己消失（如「内核已更新，重启后生效」）。"""
+    """窗口底部的常驻提示条：一句话 + 一个操作按钮 + 关闭。支持切页暂避（如进入播放页时自动隐藏）。"""
 
     def __init__(self, parent):
-        super().__init__(radius=14, fill='menu', border='border_strong', parent=parent)
+        super().__init__(radius=8, fill='menu', border='border_strong', parent=parent)
         h = QHBoxLayout(self)
-        h.setContentsMargins(14, 8, 8, 8)
-        h.setSpacing(10)
+        h.setContentsMargins(16, 8, 8, 8)
+        h.setSpacing(8)
         h.addWidget(Spark(18, self))
         self.label = QLabel()
         self.label.setObjectName('rowLabel')
-        self.label.setStyleSheet(f'font-size: {theme.fs(13)}px;')
+        self.label.setStyleSheet(f'font-size: {theme.fs(14)}px;')
         h.addWidget(self.label)
-        h.addSpacing(6)
+        h.addSpacing(4)
         self.btn = QPushButton()
         self.btn.setObjectName('accent')
         self.btn.setCursor(Qt.PointingHandCursor)
         self.btn.clicked.connect(self._clicked)
         h.addWidget(self.btn)
-        x = IconButton('x', '关闭', size=28, icon_size=15)
-        x.clicked.connect(self.hide)
+        x = IconButton('x', '关闭', size=32, icon_size=16, radius=6)
+        x.clicked.connect(self.dismiss)
         h.addWidget(x)
         self.bottom = 96
         self._on_click = None
-        self.hide()
+        self._wanted = False
+        self._suppressed = False
+        super().hide()
 
     def show_notice(self, text, button='', on_click=None):
         self.label.setText(text)
         self.btn.setText(button)
         self.btn.setVisible(bool(button))
         self._on_click = on_click
+        self._wanted = True
+        if self._suppressed:
+            super().hide()
+            return
         self.show()
         self.raise_()
         self.place()
+
+    def dismiss(self):
+        self._wanted = False
+        super().hide()
+
+    def hide(self):
+        self._wanted = False
+        super().hide()
+
+    def set_suppressed(self, on):
+        """切到全画幅播放页等场景时暂避提示条，切回后自动恢复尚未关闭的提示。"""
+        self._suppressed = bool(on)
+        if self._suppressed:
+            super().hide()
+        elif self._wanted:
+            self.show()
+            self.raise_()
+            self.place()
 
     def _clicked(self):
         if self._on_click:
@@ -1731,7 +1773,7 @@ class Overlay(QWidget):
         super().__init__(host)
         self.host = host
         self.pref = (width, height)
-        self.panel = Card(radius=16, fill='panel', border='border_strong', parent=self)
+        self.panel = Card(radius=12, fill='panel', border='border_strong', parent=self)
         self.setFocusPolicy(Qt.StrongFocus)
         host.installEventFilter(self)
         self.hide()
@@ -1756,6 +1798,7 @@ class Overlay(QWidget):
 
     def open(self):
         self._layout()
+        # 模态遮罩盖住全窗时，把底部浮动 NoticeBar 压到遮罩下面，避免透出重叠
         self.show()
         self.raise_()
         self.setFocus()
@@ -1800,7 +1843,7 @@ class Dialog(Overlay):
         self.result = None
         self._default = None
         v = QVBoxLayout(self.panel)
-        v.setContentsMargins(26, 22, 26, 18)
+        v.setContentsMargins(24, 24, 24, 20)
         v.setSpacing(0)
         self.head = QHBoxLayout()
         self.head.setSpacing(12)
@@ -1951,19 +1994,91 @@ def style_window(w, caption_role='bg'):
         logging.getLogger(__name__).info('设置窗口样式失败：%s', type(fallback).__name__)
 
 
+def style_popup_window(win):
+    """把弹出菜单 / 下拉列表容器改为无边框透明窗口，确保 8px 圆角外壳无直角白/黑底穿帮。"""
+    if win is None:
+        return
+    try:
+        win.setWindowFlags(win.windowFlags() | Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        win.setAttribute(Qt.WA_TranslucentBackground, True)
+    except Exception as fallback:  # noqa: BLE001
+        logging.getLogger(__name__).debug('设置透明弹窗失败：%s', type(fallback).__name__)
+
+
+def style_menu(menu):
+    """统一为 QMenu（含子菜单）配置无边框透明圆角属性。"""
+    if menu is None:
+        return menu
+    style_popup_window(menu)
+    menu.setFont(px_font(14))
+    return menu
+
+
+def style_combo_popup(combo):
+    """统一为 QComboBox 弹出容器配置无边框透明外角 + 实体 8px 圆角底板。"""
+    if combo is None:
+        return
+    try:
+        view = combo.view()
+        if view is None:
+            return
+        view.setObjectName('dpComboView')
+        view.setFrameShape(QFrame.NoFrame)
+        view.setAttribute(Qt.WA_StyledBackground, True)
+        if view.viewport() is not None:
+            view.viewport().setAutoFillBackground(False)
+            view.viewport().setStyleSheet('background: transparent;')
+        popup = view.window()
+        if popup is not None and popup is not combo.window():
+            style_popup_window(popup)
+            popup.setObjectName('dpComboPopup')
+            popup.setAttribute(Qt.WA_StyledBackground, False)
+            # 仅限容器自身透明，严禁用通配 QFrame/QWidget 以免冲掉 dpComboView 实体圆角底色
+            popup.setStyleSheet('#dpComboPopup { background: transparent; border: none; }')
+        p = theme.P
+        view.setStyleSheet(
+            f'#dpComboView {{'
+            f'  background-color: {p["menu"]};'
+            f'  color: {p["text"]};'
+            f'  border: 1px solid {p["border_strong"]};'
+            f'  border-radius: 8px;'
+            f'  padding: 4px;'
+            f'  outline: 0;'
+            f'}}'
+            f'#dpComboView::item {{'
+            f'  min-height: 32px;'
+            f'  padding: 0 10px;'
+            f'  border-radius: 4px;'
+            f'  color: {p["text"]};'
+            f'}}'
+            f'#dpComboView::item:hover, #dpComboView::item:selected {{'
+            f'  background-color: {p["menu_hover"]};'
+            f'  color: {p["text"]};'
+            f'}}'
+            f'#dpComboView::item:disabled {{'
+            f'  color: {p["text4"]};'
+            f'}}'
+        )
+    except Exception as fallback:  # noqa: BLE001
+        logging.getLogger(__name__).debug('设置透明下拉失败：%s', type(fallback).__name__)
+
+
 def round_popup(w):
     if sys.platform != 'win32':
         return
+    # 已启用 WA_TranslucentBackground 的透明圆角弹窗不要再套 DWM 硬件方框描边
+    if w.testAttribute(Qt.WA_TranslucentBackground):
+        return
     try:
         hwnd = int(w.winId())
-        _dwm(hwnd, 33, 3)                               # 小圆角
+        _dwm(hwnd, 33, 2)                               # 标准圆角
         _dwm(hwnd, 34, _colorref('border_strong'))
     except Exception as fallback:  # noqa: BLE001
         logging.getLogger(__name__).info('更新窗口边框失败：%s', type(fallback).__name__)
 
 
 class ChromeFilter(QObject):
-    """全局：新弹出的菜单、下拉列表、提示气泡加圆角；对话框标题栏配色。"""
+    """全局：新弹出的菜单、下拉列表、提示气泡加透明圆角；对话框标题栏配色。"""
 
     _MOUSE = (QEvent.MouseButtonPress, QEvent.MouseButtonRelease, QEvent.MouseButtonDblClick)
 
@@ -1974,7 +2089,11 @@ class ChromeFilter(QObject):
             if isinstance(win, QMenu) or win.inherits('QComboBoxPrivateContainer'):
                 return True
         if ev.type() == QEvent.Show and isinstance(obj, QWidget) and obj.isWindow():
-            if isinstance(obj, QMenu) or obj.inherits('QComboBoxPrivateContainer') or obj.inherits('QTipLabel'):
+            if isinstance(obj, QMenu):
+                if not obj.testAttribute(Qt.WA_TranslucentBackground):
+                    style_menu(obj)
+                round_popup(obj)
+            elif obj.inherits('QComboBoxPrivateContainer') or obj.inherits('QTipLabel'):
                 round_popup(obj)
             elif isinstance(obj, (QDialog, QMainWindow)):
                 style_window(obj, 'bg')
@@ -1982,9 +2101,7 @@ class ChromeFilter(QObject):
 
 
 def popup_menu(parent=None):
-    m = QMenu(parent)
-    m.setFont(px_font(13))
-    return m
+    return style_menu(QMenu(parent))
 
 
 def _save_folders(win, paths, default=None):

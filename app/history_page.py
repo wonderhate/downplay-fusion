@@ -6,7 +6,7 @@ import shiboken6
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QVBoxLayout
-from . import comments, core, icons, ui
+from . import comments, core, icons, player, ui
 from .folder_dialog import FolderDialog, TextDialog
 from .history import PAN, VIDEO
 from .theme import c
@@ -24,7 +24,10 @@ class HistoryPage:
         m = ui.popup_menu(self)
         ic = lambda name: icons.icon(name, c('text2'))   # noqa: E731
         exists = bool(h['filepath']) and os.path.exists(h['filepath'])
-        a = m.addAction(ic('play_circle'), '打开', lambda: self._open_recent(h))
+        if exists and player.is_playable(h['filepath']):
+            m.addAction(ic('play'), '在内置播放器中播放', lambda: self.play_file(h['filepath']))
+        a = m.addAction(ic('play_circle'), '用系统程序打开' if exists and player.is_playable(h['filepath']) else '打开',
+                        lambda: self._open_recent(h))
         a.setEnabled(exists)
         a = m.addAction(ic('folder'), '打开所在文件夹', lambda: self.reveal(h['filepath']))
         a.setEnabled(exists)
@@ -266,7 +269,7 @@ class HistoryPage:
         chips = clear_widget()
         self.hist_filters = QHBoxLayout(chips)
         self.hist_filters.setContentsMargins(0, 4, 0, 4)
-        self.hist_filters.setSpacing(6)
+        self.hist_filters.setSpacing(8)
         fsa = scroll_area(chips, bar='overlay')      # 只横着滚：右边不用留竖滚动条的位置
         fsa.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         fsa.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)

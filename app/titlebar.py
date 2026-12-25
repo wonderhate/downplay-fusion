@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QAbstractButton, QAbstractSpinBox, QComboBox, QHBo
 
 from .theme import c
 
-TITLE_H = 36            # 顶部可以拖动窗口的高度（逻辑像素）：和 Claude 桌面 App 主窗口的标题栏一样高
+TITLE_H = 40            # 顶部可以拖动窗口的高度（8px 节奏：正好居中容纳 32px 标准按钮）
 BTN_W = 46
 CAPTION_W = BTN_W * 3   # 右上角三个窗口按钮占的宽度：放在标题栏这一行的页面按钮要让开这一段
 

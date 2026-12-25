@@ -120,10 +120,10 @@ class SettingsPanel(ui.Overlay):
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
         head = QHBoxLayout()
-        head.setContentsMargins(26, 18, 16, 10)
+        head.setContentsMargins(24, 16, 16, 12)
         head.addWidget(_label('设置', 'panelTitle'))
         head.addStretch(1)
-        x = IconButton('x', '关闭（Esc）', size=34, icon_size=18)
+        x = IconButton('x', '关闭（Esc）', size=32, icon_size=18)
         x.clicked.connect(self.close_panel)
         head.addWidget(x)
         v.addLayout(head)
@@ -131,8 +131,8 @@ class SettingsPanel(ui.Overlay):
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(0)
         nav = QVBoxLayout()
-        nav.setContentsMargins(16, 6, 8, 16)
-        nav.setSpacing(2)
+        nav.setContentsMargins(16, 8, 8, 16)
+        nav.setSpacing(4)
         self.navs = {}
         self._page_list = list(PAGES)
         self._page_list.insert(len(self._page_list) - 1, ('cloud', '谷歌云盘', 'cloud'))
@@ -176,6 +176,8 @@ class SettingsPanel(ui.Overlay):
 
     # ------------------------------------------------------------ 框架
     def open_at(self, page=None):
+        if getattr(self.win, 'notice', None) is not None:
+            self.win.notice.set_suppressed(True)
         # 有的设置在别处也能改（输入框下面的「弹幕」「字幕」开关、保存位置，下载卡片上的提示）：换成现在的
         for key, t in self._toggles.items():
             if t.isChecked() != bool(getattr(self.s, key)):
@@ -193,6 +195,11 @@ class SettingsPanel(ui.Overlay):
         self.show_page(page or next(k for k, w in self.pages.items() if w is self.stack.currentWidget()))
         self.open()
 
+    def close_panel(self):
+        if getattr(self.win, 'notice', None) is not None:
+            self.win.notice.set_suppressed(getattr(self.win, 'page', '') == 'player')
+        super().close_panel()
+
     def show_page(self, key):
         for k, n in self.navs.items():
             n.setChecked(k == key)
@@ -206,9 +213,9 @@ class SettingsPanel(ui.Overlay):
 
     def _section(self, lay, title, first=False):
         if not first:
-            lay.addSpacing(26)
+            lay.addSpacing(24)
         lay.addWidget(_label(title, 'sectionTitle'))
-        lay.addSpacing(2)
+        lay.addSpacing(4)
         self._fresh_section = True
 
     def _tips_changed(self, _on):
@@ -222,10 +229,10 @@ class SettingsPanel(ui.Overlay):
         status：说明之外另有一段一直显示的内容（如限速的「0 = 不限速」）。"""
         w = _clear()
         h = QHBoxLayout(w)
-        h.setContentsMargins(0, 13, 0, 13)
+        h.setContentsMargins(0, 12, 0, 12)
         h.setSpacing(24)
         left = QVBoxLayout()
-        left.setSpacing(3)
+        left.setSpacing(4)
         t = _label(title, 'rowLabel')
         # 上下各留一份弹性空间：小字隐藏后，标题和右边的控件对齐在一行的中间。
         # 不能用 setAlignment(AlignVCenter)：那样按估计的高度排，小字超过两行时上下会被截掉
@@ -424,7 +431,10 @@ class SettingsPanel(ui.Overlay):
     def _set_hotkey(self):
         text = self.hotkey_edit.text().strip()
         ok = not text or hotkey.parse(text) is not None
-        # 格式不对是错误，一直显示；平时的那句是说明
+        # 格式不对是错误，一直显示；同时标红输入框 error 态
+        self.hotkey_edit.setProperty('error', not ok)
+        self.hotkey_edit.style().unpolish(self.hotkey_edit)
+        self.hotkey_edit.style().polish(self.hotkey_edit)
         self.hotkey_desc.set_status('' if ok else '格式不对：需要 Ctrl / Alt / Win + 字母、数字或 F1~F12，例如 Ctrl+Alt+D',
                                     error=not ok)
         if ok and text != self.s.hotkey:

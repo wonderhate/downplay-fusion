@@ -20,39 +20,41 @@ class TaskView(Card):
     """一个下载任务。compact=True：嵌在解析结果卡片里的进度条；否则是「下载」页里的一张卡片。"""
 
     def __init__(self, win, task, compact):
-        super().__init__(radius=14, fill=None if compact else 'surface', border=None if compact else 'border')
+        super().__init__(radius=12, fill=None if compact else 'surface', border=None if compact else 'border')
         self.win, self.task, self.compact = win, task, compact
         self.state = None
         self._seen = {}             # 上次显示的内容：没变的部分刷新时不碰
-        self.b1 = IconButton('pause', '暂停', size=30, icon_size=17)
-        self.b2 = IconButton('x', '取消', size=30, icon_size=17)
-        self.b3 = IconButton('folder', '打开所在文件夹', size=30, icon_size=17)
+        self.b1 = IconButton('pause', '暂停', size=32, icon_size=17)
+        self.b2 = IconButton('x', '取消', size=32, icon_size=17)
+        self.b3 = IconButton('folder', '打开所在文件夹', size=32, icon_size=17)
         if compact:
-            self.b_play = IconButton('play', '在内置播放器中播放', size=30, icon_size=17)
+            self.b_play = IconButton('play', '在内置播放器中播放', size=32, icon_size=17)
             self.b_play.color_role = 'brand'
         else:
             self.b_play = QPushButton('播放')
             self.b_play.setObjectName('primary')
-            self.b_play.setFixedHeight(30)
+            self.b_play.setFixedHeight(32)
             self.b_play.setCursor(Qt.PointingHandCursor)
             self.b_play.setToolTip('在内置播放器中播放')
-            self.b_play.setProperty('compact', True)
+            self.b_play.setProperty('compact', False)
             self.b_play.setIcon(icons.icon('play', c('on_primary'), 14))
         self.b_play.hide()
         self.b_play.clicked.connect(lambda: win.play_file(player.task_media_path(self.task)))
         self.b1.clicked.connect(lambda: win._task_primary(self.task))
         self.b2.clicked.connect(lambda: win._task_secondary(self.task))
         self.b3.clicked.connect(lambda: win.reveal(self.task.filepath or self.task._expected_name or self.task.out_dir))
-        self.bar = ProgressLine(height=5 if compact else 6)
+        self.bar = ProgressLine(height=4 if compact else 6)
         self.status = label('', 'metaStrong')
+        theme.apply_tabular_nums(self.status)
         self.detail = ElidedLabel('', 'meta')
+        theme.apply_tabular_nums(self.detail)
         self.note = label('', 'st_warn', wrap=True)         # 下完以后的说明，单独一行、完整显示
         self.note.hide()
         self.hint = None                                    # 第一次下到弹幕版、字幕时的说明（见 TaskHint）
         self.name = None
         self.cover = None
         btns = QHBoxLayout()
-        btns.setSpacing(2)
+        btns.setSpacing(4)
         for b in (self.b_play, self.b1, self.b2, self.b3):
             btns.addWidget(b)
         if compact:
@@ -78,10 +80,10 @@ class TaskView(Card):
             self._col = v
         else:
             h = QHBoxLayout(self)
-            h.setContentsMargins(12, 12, 12, 12)
-            h.setSpacing(14)
+            h.setContentsMargins(16, 16, 16, 16)
+            h.setSpacing(16)
             url = cover_url(task.video.info)
-            self.cover = CoverView(112, 63, radius=8)
+            self.cover = CoverView(112, 64, radius=6)
             self.cover.set_placeholder(task.video.platform)
             self.cover_url = url
             if win.thumbs.get(url):
@@ -90,7 +92,7 @@ class TaskView(Card):
                 win.thumbs.request(url, task.video.info.get('webpage_url') or task.video.url)
             h.addWidget(self.cover, 0, Qt.AlignTop)
             col = QVBoxLayout()
-            col.setSpacing(6)
+            col.setSpacing(8)
             self.name = ElidedLabel(task.video.title, 'cardTitle')
             col.addWidget(self.name)
             line = QHBoxLayout()
