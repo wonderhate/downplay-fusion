@@ -1,0 +1,7 @@
+# Optional player danmaku & portrait-mask dependencies (approved 2026-12-25)
+# Installed alongside upstream requirements.txt in .venv (Python 3.12.10).
+# onnxruntime pulls in transitive deps: flatbuffers==26.12.11, protobuf==7.37.1.
+defusedxml==0.7.1
+regex==2026.12.23
+numpy==2.5.5
+onnxruntime==1.32.0

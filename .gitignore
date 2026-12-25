@@ -41,6 +41,7 @@ local.properties
 *.zip
 *.exe
 *.dll
+*.onnx
 *.bak
 .gradle/
 /android/.kotlin/

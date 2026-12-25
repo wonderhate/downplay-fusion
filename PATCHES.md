@@ -57,9 +57,19 @@
   - `theme.py`: 去除 `qfluentwidgets.CheckBox`，改用原生 `QCheckBox`；补 `QFrame#playerTopBar` 样式。
   - `bas.py`, `blend.py`, `clock.py`, `layout.py`, `overlay.py`, `queue_view.py`, `surface.py`: 原样保留自 `down-play`。
 
+## 独立播放器补充依赖（2026-12-25 已批准安装）
+
+详见 `requirements-player.txt`（独立于上游 `requirements.txt`，便于日后同步上游）：
+- `defusedxml==0.7.1`：安全解析 B站 XML 弹幕
+- `regex==2026.12.23`：播放器弹幕屏蔽正则规则（支持 `VERSION1`）
+- `numpy==2.5.5`：人像分割前后处理
+- `onnxruntime==1.32.0`：人像防挡推理（CPUExecutionProvider；传递依赖 `flatbuffers==26.12.11`、`protobuf==7.37.1`）
+
 ## 本地运行时（不入库）
 
 - `runtime/libmpv-2.dll` 与 `runtime/downplay-danmaku.dll`（已由 `.gitignore` 规则 `*.dll` 忽略），本轮从本机已安装的 `G:\Down Play\runtime\` 只读复制而来。
+- `runtime/human_segmentation_pphumanseg_2023mar.onnx`（6.16 MB，已由 `.gitignore` 规则 `*.onnx` 忽略），从 `G:\Down Play\runtime\` 只读复制而来，供人像防挡推理使用。
+- `ffmpeg/ffmpeg.exe` 与 `ffmpeg/ffprobe.exe`（已由 `.gitignore` 规则 `/ffmpeg/` 忽略），自本机 WinGet `Gyan.FFmpeg` 复制而来，用于音视频合流。
 
 ## 同步上游建议
 
