@@ -184,9 +184,16 @@ for _fname in _runtime_files:
         raise FileNotFoundError(f'缺少播放器运行时文件：{_src}')
     shutil.copy2(_src, os.path.join(_runtime_dst, _fname))
 
+# FFmpeg 用共享库版：两个程序、八个动态库和许可文本要一起带上，缺一个都跑不起来
+_ffmpeg_files = (
+    'ffmpeg.exe', 'ffprobe.exe',
+    'avcodec-63.dll', 'avdevice-63.dll', 'avfilter-12.dll', 'avformat-63.dll',
+    'avutil-61.dll', 'swresample-7.dll', 'swscale-10.dll',
+    'LICENSE.txt',
+)
 _ffmpeg_dst = os.path.join(out_dir, 'ffmpeg')
 os.makedirs(_ffmpeg_dst, exist_ok=True)
-for _fname in ('ffmpeg.exe', 'ffprobe.exe'):
+for _fname in _ffmpeg_files:
     _src = os.path.join(SPECPATH, 'ffmpeg', _fname)
     if not os.path.isfile(_src):
         raise FileNotFoundError(f'缺少 FFmpeg 文件：{_src}')

@@ -69,7 +69,7 @@
 
 - `runtime/libmpv-2.dll` 与 `runtime/downplay-danmaku.dll`（已由 `.gitignore` 规则 `*.dll` 忽略），本轮从本机已安装的 `G:\Down Play\runtime\` 只读复制而来。
 - `runtime/human_segmentation_pphumanseg_2023mar.onnx`（6.16 MB，已由 `.gitignore` 规则 `*.onnx` 忽略），从 `G:\Down Play\runtime\` 只读复制而来，供人像防挡推理使用。
-- `ffmpeg/ffmpeg.exe` 与 `ffmpeg/ffprobe.exe`（已由 `.gitignore` 规则 `/ffmpeg/` 忽略），自本机 WinGet `Gyan.FFmpeg` 复制而来，用于音视频合流。
+- `ffmpeg/`（已由 `.gitignore` 规则 `/ffmpeg/` 忽略）：FFmpeg-Builds 的 `ffmpeg-n9.1-latest-win64-gpl-shared-9.1`（`n9.1-60-g6e8d120833-20261225`），含 `ffmpeg.exe`、`ffprobe.exe`、8 个 `av*` / `sw*` 动态库和 `LICENSE.txt`，用于音视频合流、弹幕烧录与 GIF。
 
 ## Windows 打包适配（2026-12-25）
 
@@ -79,6 +79,15 @@
 - `app/install_update.py`、`link_agent/runtime.py`：同步 `DownPlay.exe`、`DownPlayMCP.exe`、`DownPlay.previous-*.exe` 与独立 `APP_ID`。
 - **图标来源**：沿用上游 `MoyerZhang-Claude/link-downloader` 的 `app/icon.ico`（「星芒落点」，`wonderhate/down-play` 仓库无独立应用 `.ico`）。
 - **GPL 署名保留**：完整保留根目录 `LICENSE`、`PATCHES.md`、`notices/` 离线许可及「关于」页上游署名，未作删减。
+
+## FFmpeg 瘦身（2026-12-26）
+
+便携版 `ffmpeg/` 由 Gyan 9.1 完整版的两个静态程序（各 231 MB，共 440.5 MiB）换成 FFmpeg-Builds 的共享库版，共 10 个文件、201,232,203 字节（约 192 MiB），省 260,709,045 字节：
+
+- 来源：`https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-win64-gpl-shared-9.1.zip`，SHA-256 `5e3730a14bc77288e9d544054ec160be0981f7ee0be1d50fc288d04b0b31eebf`（与发布页 `checksums.sha256` 一致）。
+- `build.spec`：按固定清单复制 `ffmpeg/` 的 10 个文件，不再只复制两个 exe。
+- 功能核对：烧录弹幕（ass 滤镜 + libx264）、GIF、封面抽帧、webp / AVIF 转 JPG、片段下载、重封装、flac 均已实测通过。
+- 与上游锁定的关系：`tools/ffmpeg.json` 和 `notices/` 仍描述上游正式包的 FFmpeg `N-127709-g5993347a1b-20261019`，本融合包的 ffmpeg 与之不同，`tools/build_release.py` 的哈希核对会报「ffmpeg 文件和锁定版本不同」。同步这两处需要人工复核 `notices/windows.txt` 里的来源块，尚未做。
 
 ## 前端设计规范重构（2026-12-25）
 
