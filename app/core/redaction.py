@@ -4,7 +4,7 @@ import re
 # 网址参数、Cookie 里常见的敏感名字（不分大小写，允许下划线、点、短横线分隔的前缀：design= 不会被当成 sign=）
 _NAMES = (
     'upload_id', 'sign', 'signature', 'sig', 'lsig', 'upsig', 'ssig', 'token', 'access_token', 'refresh_token', 'id_token',
-    'auth_key', 'authkey', 'auth_token', 'auth', 'key', 'wts', 'w_rid', 'hdnts', 'hdnea', 'policy', 'key-pair-id',
+    'pkey', 'web_session', 'auth_key', 'authkey', 'auth_token', 'auth', 'key', 'wts', 'w_rid', 'hdnts', 'hdnea', 'policy', 'key-pair-id',
     'x-amz-signature', 'x-amz-credential', 'x-amz-security-token', 'x-goog-signature', 'x-oss-signature',
     'pwd', 'passwd', 'password', 'pass', 'passcode', 'pass_code', 'code', 'csrf', 'csrf_token',
     'pwd_id', 'fid_token', 'pass_code_token', 'file_token', 'share_token',

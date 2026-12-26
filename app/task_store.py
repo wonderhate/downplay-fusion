@@ -89,22 +89,28 @@ def _snapshot(tasks):
         failed = t.status == core.FAILED
         info = slim[1]
         refresh = t.refresh_source
-        if failed and t.option.kind != 'gallery' and info.get('webpage_url') and not core._sniffed(info):
+        ks = info.get('extractor_key') == 'KuaishouShare'
+        if ks:
+            # Never persist expiring CDN links, even while paused or queued.
+            info = {k: info[k] for k in (*core._IDENTITY_KEYS, 'vd_source_id', 'ext', 'duration') if k in info}
+            info['webpage_url'] = info['original_url'] = v.url
+            refresh = True
+        elif failed and t.option.kind != 'gallery' and info.get('webpage_url') and not core._sniffed(info):
             # 网站的临时地址可能过期。重试才请求原页，直链仍可按原地址续传。
             if info['webpage_url'] != info.get('url') and not any(
                     f.get('url') == info['webpage_url'] for f in info.get('formats', ())):
                 info = {k: info[k] for k in (*core._IDENTITY_KEYS, 'vd_source_id', 'ext', 'duration') if k in info}
-                if info.get('extractor_key') == 'DouyinShare':
-                    keys = ('format_id', 'width', 'height', 'vcodec', 'acodec', 'filesize')
-                    info['formats'] = [{k: f[k] for k in keys if k in f} for f in slim[1].get('formats', [])]
                 refresh = True
+        if ks or (refresh and info.get('extractor_key') == 'DouyinShare'):
+            keys = ('format_id', 'width', 'height', 'vcodec', 'acodec', 'filesize')
+            info['formats'] = [{k: f[k] for k in keys if k in f} for f in slim[1].get('formats', [])]
         items.append({
             # 点了取消、还没停下来：下次打开只清掉半成品，不再列出来
             'canceled': t._stop == 'cancel' and t.status in (core.RUNNING, core.MERGING),
             'recovery': t.recovery,
             'failed': failed, 'refresh_source': refresh,
-            'error': logsafe.redact(t.error)[:1000] if failed else '',
-            'detail': logsafe.redact(t.error_raw)[:2000] if failed else '',
+            'error': logsafe.redact(t.error)[:1000] if failed and not ks else '',
+            'detail': logsafe.redact(t.error_raw)[:2000] if failed and not ks else '',
             'video': {'url': v.url, 'info': info, 'title': v.title, 'platform': v.platform,
                       'duration': v.duration, 'uploader': v.uploader, 'locked': v.locked},
             'option': asdict(t.option),
@@ -316,7 +322,7 @@ def load():
             t._frag.load(it.get('skipped'))
             # 在单条任务的保护范围里试做快照，避免加载成功后阻断整批保存。
             t._slim_info = (info, slim_info(info, option))
-            t.refresh_source = get(it, 'refresh_source', False)
+            t.refresh_source = info.get('extractor_key') == 'KuaishouShare' or get(it, 'refresh_source', False)
             t.save_cover = get(it, 'save_cover', False)
             t.status = core.PAUSED
             if get(it, 'failed', False):

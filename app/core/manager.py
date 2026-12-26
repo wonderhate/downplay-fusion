@@ -592,7 +592,7 @@ class DownloadManager:
                 raise
             self._stopped(task)         # 等网络盘回话的时候点了暂停、取消
             return
-        if task.option.kind == 'gallery':
+        if task.option.kind == 'gallery' and not task.refresh_source:
             return self._download_gallery(task)
         if not task.live:
             task.stage = '正在连接'         # 选下载节点、连服务器要一两秒到十几秒：别只显示一个 0%
@@ -615,6 +615,8 @@ class DownloadManager:
                     self._cleanup_partial(task)
                 return
             task.refresh_source = False
+        if task.option.kind == 'gallery':
+            return self._download_gallery(task)
         reparsed = idle = locked = 0
         mark = -1
         first_name = remux = ''
@@ -967,7 +969,8 @@ class DownloadManager:
         """直链过期：用原网址重新解析，换上新的下载地址。标题、作者、ID 这些沿用原来的（见 _IDENTITY_KEYS）：
         文件名不变，才能接着已经下了一半的 .part 下。新地址也给字幕、弹幕、封面用。"""
         y = core.yt()
-        url = old['webpage_url']
+        ks = old.get('extractor_key') == 'KuaishouShare'
+        url = task.video.url if ks else old['webpage_url']
         settings = self.get_settings()
         # 解析器可能卡在站点响应里。暂停后立即继续会清掉 task._stop，旧解析仍必须失效。
         retired = threading.Event()
@@ -1005,18 +1008,21 @@ class DownloadManager:
             raise y.DownloadError(f'重新解析 {url} 没有拿到下载地址')
         expected = old.get('vd_source_id') or old.get('id')
         douyin = old.get('extractor_key') == 'DouyinShare'
-        if (task.refresh_source or douyin) and expected is not None and str(new.get('id')) != str(expected):
+        if (task.refresh_source or douyin or ks) and expected is not None and str(new.get('id')) != str(expected):
             raise y.DownloadError('重新解析得到的作品与原任务不同，已保留旧文件，请重新选择')
-        if douyin:
+        if ks and task.option.kind == 'gallery':
+            if not new.get('vd_gallery'):
+                raise y.DownloadError('未重新取得快手图集')
+        elif douyin or ks:
             def streams(info):
                 return {f.get('format_id'): tuple(f.get(k) for k in ('width', 'height', 'vcodec', 'acodec', 'filesize'))
                         for f in info.get('formats') or []}
             before, after = streams(old), streams(new)
             # 2.9.0 存下的失败任务没有画质记录（before 里查不到这一档）：只核对作品和格式编号，不然永远重试不了。
             # 有记录的照旧逐项比对。
-            if new.get('extractor_key') != 'DouyinShare' or any(
+            if new.get('extractor_key') != old['extractor_key'] or any(
                     fid not in after or (fid in before and after[fid] != before[fid]) for fid, _ in task.option.streams):
-                raise y.DownloadError('这次没拿到原来的抖音画质，已保留进度，请稍后重试')
+                raise y.DownloadError(f'这次没拿到原来的{"快手" if ks else "抖音"}画质，已保留进度，请稍后重试')
         same_song(old, new)
         new['vd_source_id'] = new.get('id')  # 文件名仍用原 ID，续传核对这次真正解析出的 ID
         new.update({k: old[k] for k in _IDENTITY_KEYS if k in old})

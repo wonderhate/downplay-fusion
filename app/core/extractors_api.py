@@ -1,5 +1,7 @@
 """解析重试和媒体信息整理。"""
+import json
 import logging
+import urllib.request
 import re
 import time
 import urllib.parse
@@ -137,9 +139,65 @@ def past_bot_check(run, again=None, log=None):
                 time.sleep(0.5)
 
 
+def _fx_media(post, url):
+    # Separate opener: never forward the user's cookies, URL parameters or handle.
+    from ..extractors import gallery_info
+    with urllib.request.build_opener().open(f'https://api.fxtwitter.com/i/status/{post}', timeout=12) as response:
+        if response.status != 200 or response.headers.get_content_type() != 'application/json':
+            return
+        payload = json.loads(response.read(2 * 1024 * 1024))
+    tweet = payload.get('tweet') or {}
+    if (payload.get('code') != 200 or str(tweet.get('id')) != post or tweet.get('possibly_sensitive')
+            or tweet.get('author', {}).get('protected')):
+        return
+    media = tweet.get('media') or {}
+    base = dict(id=post, title=(tweet.get('text') or f'X {post}')[:140], webpage_url=url,
+                uploader=tweet.get('author', {}).get('name'), extractor='twitter', extractor_key='Twitter')
+    entries = []
+    for index, video in enumerate(media.get('videos') or [], 1):
+        formats = []
+        for variant in video.get('variants') or []:
+            link = variant.get('url') or ''
+            if variant.get('content_type') != 'video/mp4' or not link.startswith('https://video.twimg.com/'):
+                continue
+            dims = re.search(r'/(\d+)x(\d+)/', link)
+            rate = int(variant.get('bitrate') or 0)
+            formats.append(dict(url=link, ext='mp4', format_id=f'fx-{rate}', tbr=rate / 1000,
+                                width=int(dims[1]) if dims else video.get('width'),
+                                height=int(dims[2]) if dims else video.get('height')))
+        if formats:
+            entries.append(dict(base, formats=sorted(formats, key=lambda v: v['tbr']), duration=video.get('duration'),
+                                id=post if len(media['videos']) == 1 else f'{post}-{index}'))
+    if entries:
+        return entries[0] if len(entries) == 1 else dict(base, _type='playlist', entries=entries)
+    photos = [dict(url=p['url'], width=p.get('width'), height=p.get('height'))
+              for p in media.get('photos') or [] if (p.get('url') or '').startswith('https://pbs.twimg.com/')]
+    if photos:
+        return gallery_info(base, photos)
+
+
 def extract(opts, url, cookies=(), log=None, again=None):
     """解析一个链接，返回 sanitize_info 过的结果。again 见 past_bot_check"""
-    return past_bot_check(lambda: core._extract(opts, url, cookies, log), again, log)
+    try:
+        return past_bot_check(lambda: core._extract(opts, url, cookies, log), again, log)
+    except Exception as error:
+        post = re.fullmatch(r'https?://(?:(?:www|mobile)\.)?(?:x|twitter)\.com/(?:\w+|i/web)/status/(\d{1,22})/?(?:[?#].*)?', url, re.I)
+        if not post:
+            raise
+        from yt_dlp.utils import DownloadError
+        if (not isinstance(error, DownloadError) or core.needs_login(str(error)) or core.friendly_error(error, url)[0] == core.X_SENSITIVE
+                or re.search('private|protected|sensitive|age.restrict|deleted|forbidden|仅限|受保护', str(error), re.I)):
+            raise
+        if log:
+            log('info', 'X 解析失败，使用 FxTwitter 查询公开帖号')
+        try:
+            media = _fx_media(post[1], url)
+        except (ValueError, OSError, AttributeError, TypeError, KeyError):
+            media = None
+        if not media:
+            raise core.yt().DownloadError('[twitter] 未获取到公开媒体，请在 X 原站打开') from None
+        with core.new_ydl(dict(opts)) as ydl:
+            return ydl.sanitize_info(ydl.process_ie_result(media, download=False))
 
 
 def _extract(opts, url, cookies, log):

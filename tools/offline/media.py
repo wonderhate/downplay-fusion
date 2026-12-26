@@ -1205,6 +1205,26 @@ class SameNameTest(unittest.TestCase):
         self.assertEqual(user.read_bytes(), b'neighbor')
         self.assertEqual([o['path'] for o in task.outputs], [task.filepath])
 
+    def test_kuaishou_restart(self):
+        from unittest.mock import patch
+        task = self.task(1)
+        task.video.url = 'https://v.kuaishou.com/abc'
+        info = task.video.info
+        info.update(extractor_key='KuaishouShare', webpage_url='https://www.kuaishou.com/short-video/abc')
+        info['formats'][0].update(width=1920, height=1080, url_candidates=['https://cdn.example/tmp'])
+        task.option.streams = [('v', 520)]
+        task.status = core.PAUSED
+        task, = self.restart(task)
+        self.assertTrue(task.refresh_source)
+        self.assertNotIn('url', task.video.info['formats'][0])
+        with patch.object(core, 'extract', return_value=dict(info, id='2')) as get:
+            with self.assertRaisesRegex(Exception, '作品与原任务不同'):
+                self.manager._reparse(task, task.video.info, core._Logger())
+            self.assertEqual(get.call_args.args[1], task.video.url)
+        with patch.object(core, 'extract', return_value=info):
+            self.manager._reparse(task, task.video.info, core._Logger())
+        self.assertEqual(task.video.info['formats'][0]['height'], 1080)
+
     def test_original_restart(self):
         from unittest.mock import patch
         task = self.task(1, 'restart')

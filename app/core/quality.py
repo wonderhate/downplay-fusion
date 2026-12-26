@@ -331,6 +331,8 @@ def build_options(info, codec_pref='compat', merge_audio=None, hdr=True):
             combined.append(f)
         # 抖音的「原画」是作者上传的原始文件，常常比同分辨率的网页版大十倍：单独列一行，两种都能选
         note = '原画' if f.get('format_note') == '原画' else ''
+        if info.get('extractor_key') == 'XiaoHongShuNote' and codec_family(f.get('vcodec')) == 'h265':
+            note = 'H.265'  # 同尺寸保留两种编码供选择
         level = fps_tag
         if not res and isinstance(f.get('quality'), int) and f.get('format_note'):
             # 只给档位名、不给分辨率的（B站直播：超清 / 蓝光 / 原画…）：一个档位一行，从高到低

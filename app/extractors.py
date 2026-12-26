@@ -608,18 +608,34 @@ class DouyinShareIE(InfoExtractor):
     def _extract_formats(self, aweme_id, video):
         uri = traverse_obj(video, ('play_addr', 'uri'))
         src_w, src_h = int_or_none(video.get('width')), int_or_none(video.get('height'))
-        if not uri:
-            play = traverse_obj(video, ('play_addr', 'url_list', 0, {url_or_none}))
-            if not play:
-                raise ExtractorError('没有找到视频地址', expected=True)
-            return [{'url': play.replace('/playwm/', '/play/'), 'format_id': 'default', 'ext': 'mp4',
-                     'width': src_w, 'height': src_h, 'http_headers': self._HEADERS}]
+        play = traverse_obj(video, ('play_addr', 'url_list', 0, {url_or_none}))
+        if not uri and not play:
+            raise ExtractorError('没有找到视频地址', expected=True)
+        share = (play or '').replace('http://', 'https://', 1)
+        if not re.match(r'https://aweme\.snssdk\.com/aweme/v1/play(?:wm)?/\?', share):
+            share = ''
+        if not uri and not share:
+            raise ExtractorError('未找到可验证的播放入口', expected=True)
 
         formats, seen_sizes = [], {}
         source_side = min(src_w or 0, src_h or 0)
         for ratio in self._RATIOS:
             play_url = f'https://aweme.snssdk.com/aweme/v1/play/?video_id={uri}&ratio={ratio}&line=0'
-            size, head, verified = self._probe(aweme_id, play_url, ratio, source_side)
+            if not uri:
+                play_url = share
+            if share and (not uri or ratio in ('1080p', 'default')):
+                candidate = re.sub(r'([?&]ratio=)[^&]*', lambda m: m[1] + ratio, share)
+                if not re.search(r'[?&]ratio=', candidate):
+                    candidate += '&ratio=' + ratio
+                size, head, verified = self._probe(aweme_id, candidate, ratio, source_side)
+                if head:
+                    play_url = candidate
+                elif not uri:
+                    continue
+            else:
+                head = None
+            if not head:
+                size, head, verified = self._probe(aweme_id, play_url, ratio, source_side)
             if not head:
                 continue
             width, height, vcodec = probe_mp4_header(head)
@@ -797,6 +813,7 @@ class KuaishouShareIE(InfoExtractor):
                     continue
                 formats.append({
                     'url': rep_url,
+                    'url_candidates': [rep_url, *(u for u in rep.get('backupUrl') or [] if url_or_none(u))],
                     'format_id': f'{codec_key}-{rep.get("qualityType") or rep.get("id")}',
                     'format_note': rep.get('qualityLabel'),
                     'ext': 'mp4',
@@ -879,6 +896,7 @@ class KuaishouShareIE(InfoExtractor):
             codec = {'avc': 'h264', 'hevc': 'h265'}.get(rep.get('videoCodec'), rep.get('videoCodec'))
             formats.append({
                 'url': rep_url,
+                'url_candidates': [rep_url, *(u for u in rep.get('backupUrl') or [] if url_or_none(u))],
                 'format_id': f'{rep.get("videoCodec") or "v"}-{rep.get("qualityType") or rep.get("id")}',
                 'format_note': rep.get('qualityLabel'),
                 'ext': 'mp4',
@@ -1051,7 +1069,18 @@ class XiaoHongShuNoteIE(InfoExtractor):
             'webpage_url': url,
         }
         if note.get('type') == 'video':
-            return {**info, **self._video(note)}
+            video = self._video(note)
+            if ('web_session' in self._get_cookies(url) and 'xsec_token' in parse_qs(url)
+                    and not any(f['vcodec'] in ('h265', 'hevc') for f in video['formats'])):
+                # Some logged-in pages return AVC alone. Keep it if the second lookup fails.
+                retry = self._download_webpage(url, note_id, '核对 H.265 档位', headers=self._HEADERS, fatal=False)
+                if retry:
+                    state = self._search_json(r'window\.__INITIAL_STATE__\s*=', retry, 'initial state', note_id,
+                                              transform_source=js_to_json, default={})
+                    again = traverse_obj(state, ('note', 'noteDetailMap', note_id, 'note', {dict}))
+                    if traverse_obj(again, ('video', 'media', 'stream', ('h265', 'hevc'), ..., 'masterUrl', {url_or_none})):
+                        video = self._video(again)
+            return {**info, **video}
         images = []
         for img in note.get('imageList') or []:
             shown = url_or_none(img.get('urlDefault') or img.get('url')) or \
@@ -1088,7 +1117,7 @@ class XiaoHongShuNoteIE(InfoExtractor):
                     'ext': 'mp4', 'width': int_or_none(st.get('width')), 'height': int_or_none(st.get('height')),
                     'fps': int_or_none(st.get('fps')), 'vcodec': st.get('videoCodec') or codec,
                     'acodec': st.get('audioCodec'), 'tbr': int_or_none(st.get('avgBitrate'), 1000),
-                    'filesize': int_or_none(st.get('size')), 'http_headers': self._HEADERS,
+                    'filesize_approx': int_or_none(st.get('size')), 'http_headers': self._HEADERS,
                 })
         for f in formats:
             if not f.get('url_candidates'):

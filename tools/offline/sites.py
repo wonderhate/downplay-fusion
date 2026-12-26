@@ -602,6 +602,37 @@ class CaptionTest(unittest.TestCase):
                 got = self.info('KuaishouShareIE', 'https://www.kuaishou.com/short-video/3xtest', page)
                 self.assertEqual((got['title'], got['description']), ('第一行 第二行 #旅行', text))
 
+    def test_fxtwitter_fallback(self):
+        url = 'https://x.com/name/status/123?source=example'
+        link = 'https://video.twimg.com/vid/1920x1080/a.mp4'
+        variant = dict(content_type='video/mp4', url=link, bitrate=1000000)
+        with mock.patch('urllib.request.build_opener') as build, mock.patch.object(core, '_extract') as get:
+            get.side_effect = core.yt().DownloadError('HTTP Error 502: Bad Gateway')
+            response = build.return_value.open.return_value.__enter__.return_value
+            response.status = 200
+            response.headers.get_content_type.return_value = 'application/json'
+            tweet = dict(id='123', media=dict(videos=[dict(variants=[variant])]))
+            response.read.return_value = json.dumps(dict(code=200, tweet=tweet)).encode()
+            result = core.extract({'quiet': True}, url)
+            build.return_value.open.assert_called_once_with('https://api.fxtwitter.com/i/status/123', timeout=12)
+            self.assertEqual(result['formats'][0]['height'], 1080)
+            get.side_effect = core.yt().DownloadError('protected tweet')
+            with self.assertRaisesRegex(Exception, 'protected'):
+                core.extract({}, url)
+            build.return_value.open.assert_called_once()
+
+    def test_xhs_logged_in_retry(self):
+        from app.extractors import XiaoHongShuNoteIE
+        note_id = '65f0' * 6
+        def page(codec):
+            stream = {codec: [dict(masterUrl='https://a.xhscdn.com/v.mp4', width=1920, height=1080)]}
+            note = dict(type='video', video=dict(media=dict(stream=stream)))
+            return 'window.__INITIAL_STATE__=' + json.dumps({'note': {'noteDetailMap': {note_id: {'note': note}}}}) + ';'
+        pages = iter([page('h264'), page('h265')])
+        with mock.patch.object(XiaoHongShuNoteIE, '_get_cookies', return_value={'web_session': True}):
+            got = self.info('XiaoHongShuNoteIE', f'https://www.xiaohongshu.com/explore/{note_id}?xsec_token=x', lambda _: next(pages))
+        self.assertEqual(got['formats'][0]['vcodec'], 'h265')
+
     def test_xiaohongshu(self):
         """网页里的话题写成「#旅行[话题]#」：App 里看到的只有「#旅行」"""
         note = {'title': '', 'desc': '第一行\n第二行 #旅行[话题]# #好吃的 店[话题]#完 #a[话题]#', 'type': 'normal', 'user': {'nickname': '作者'},
