@@ -1070,7 +1070,8 @@ class XiaoHongShuNoteIE(InfoExtractor):
         }
         if note.get('type') == 'video':
             video = self._video(note)
-            if ('web_session' in self._get_cookies(url) and 'xsec_token' in parse_qs(url)
+            if (('web_session' in self._get_cookies(url) or 'web_session' in self._get_cookies(urlh.url))
+                    and 'xsec_token' in parse_qs(url)
                     and not any(f['vcodec'] in ('h265', 'hevc') for f in video['formats'])):
                 # Some logged-in pages return AVC alone. Keep it if the second lookup fails.
                 retry = self._download_webpage(url, note_id, '核对 H.265 档位', headers=self._HEADERS, fatal=False)

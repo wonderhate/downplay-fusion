@@ -27,7 +27,7 @@ SITES = {
     'twitch.tv': ('Twitch', ('twitch.tv',), ('auth-token',)),
     'nicovideo.jp': ('niconico', ('nicovideo.jp',), ('user_session',)),
     'weibo.com': ('微博', ('weibo.com', 'weibo.cn', 'sina.com.cn'), ('SUB',)),
-    'xiaohongshu.com': ('小红书', ('xiaohongshu.com',), ('web_session',)),
+    'xiaohongshu.com': ('小红书', ('xiaohongshu.com', 'rednote.com'), ('web_session',)),
     'douyin.com': ('抖音', ('douyin.com',), ('sessionid',)),
     'reddit.com': ('Reddit', ('reddit.com',), ('reddit_session',)),
     # 微信视频号要借腾讯元宝的网页来解析（extractors.WeixinChannelsIE）
@@ -120,7 +120,8 @@ def of_site(key, cookies):
 def login_cookies(key, cookies):
     """主域名上、没过期的「已登录」Cookie。认不出来的网站返回空的"""
     names = SITES[key][2] if key in SITES else ()
-    return [c for c in cookies if c.name in names and c.value and match(c.domain, key) and not c.is_expired()]
+    domains = (key, 'rednote.com') if key == 'xiaohongshu.com' else (key,)
+    return [c for c in cookies if c.name in names and c.value and any(match(c.domain, d) for d in domains) and not c.is_expired()]
 
 
 def sites_in(cookies):

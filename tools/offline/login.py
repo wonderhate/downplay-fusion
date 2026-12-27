@@ -1124,3 +1124,38 @@ class PhoneLoginExpiryTest(unittest.TestCase):
         self.assertEqual(b._login_expires('twitter.com', jar(auth_token=old, guest_id=later)), old)         # 就是 x.com
         self.assertEqual(b._login_expires('youtube.com', jar(SID=-1, SAPISID=old)), old)                    # -1 = 没写期限
         self.assertEqual(b._login_expires('youtube.com', jar(YSC=old, SAPISID=later)), later)
+
+
+class XiaohongshuLoginEntryTest(unittest.TestCase):
+    """设置 → 网络与登录 固定列出小红书，并兼容 xiaohongshu.com 与 rednote.com 的 web_session。"""
+
+    def test_listed_and_save_logout_both_domains(self):
+        from app import login_check, secure_store, site_login
+        self.assertIn('xiaohongshu.com', site_login.COMMON)
+        listed = {s.key: s for s in site_login.listed()}
+        self.assertIn('xiaohongshu.com', listed)
+        site = listed['xiaohongshu.com']
+        self.assertEqual(site.name, '小红书')
+        self.assertEqual(site.url, 'https://www.xiaohongshu.com/explore')
+        self.assertEqual(site.domains, ('xiaohongshu.com', 'rednote.com'))
+
+        for domain in ('.xiaohongshu.com', '.rednote.com'):
+            with (self.subTest(domain=domain), tempfile.TemporaryDirectory(dir=_TMP) as td,
+                  mock.patch.object(site_login, 'COOKIE_DIR', td),
+                  mock.patch.object(site_login, 'META_PATH', os.path.join(td, 'sites.json')),
+                  mock.patch.object(site_login, '_meta', None),
+                  mock.patch.object(site_login.browser, 'available', return_value=False),
+                  mock.patch.object(secure_store, '_backend', (bytes, bytes)),
+                  mock.patch.object(secure_store, '_cookie_cache', {})):
+                cookies = [
+                    {'name': 'web_session', 'value': 'dummy-session', 'domain': domain, 'path': '/', 'secure': True},
+                    {'name': 'other_cookie', 'value': 'v', 'domain': '.example.com', 'path': '/'},
+                ]
+                self.assertTrue(site_login.has_login(site, cookies))
+                self.assertEqual(site_login.save(site, cookies, name='Edge'), 1)
+                self.assertTrue(site_login.logged_in('xiaohongshu.com'))
+                saved = secure_store.load_cookies(site_login.path_of('xiaohongshu.com'))
+                self.assertEqual(len(login_check.login_cookies('xiaohongshu.com', saved)), 1)
+                site_login.logout(site)
+                self.assertFalse(site_login.logged_in('xiaohongshu.com'))
+                self.assertFalse(os.path.exists(site_login.path_of('xiaohongshu.com')))

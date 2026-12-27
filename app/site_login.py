@@ -54,7 +54,7 @@ SITES = [Site(key, login_check.SITES[key][0], url, *login_check.SITES[key][1:], 
     ('tencent.com', 'https://yuanbao.tencent.com/', '解析视频号用'),
 )]
 _CHANNELS_RE = re.compile(r'https?://(?:weixin\.qq\.com/sph/|channels\.weixin\.qq\.com/)', re.I)
-COMMON = ('youtube.com', 'tiktok.com', 'x.com', 'instagram.com', 'vimeo.com', 'tencent.com')      # 设置页里固定列出的
+COMMON = ('youtube.com', 'tiktok.com', 'x.com', 'xiaohongshu.com', 'instagram.com', 'vimeo.com', 'tencent.com')      # 设置页里固定列出的
 _BY_KEY = {s.key: s for s in SITES}
 _lock = threading.RLock()
 _refresh_lock = threading.Lock()     # 同时只让一个线程去读浏览器，其余的等它读完（读完就是新的了，不用再读）
@@ -168,7 +168,8 @@ def has_login(site, cookies):
     """浏览器的 Cookie 里有没有这个网站的「已登录」标志（出现在主域名上的关键 Cookie）。"""
     if not site.names:
         return False
-    return any(c.get('name') in site.names and c.get('value') and _match(c.get('domain'), site.key) for c in cookies)
+    domains = (site.key, 'rednote.com') if site.key == 'xiaohongshu.com' else (site.key,)
+    return any(c.get('name') in site.names and c.get('value') and any(_match(c.get('domain'), d) for d in domains) for c in cookies)
 
 
 def browser_of(key):
