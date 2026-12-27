@@ -1,3 +1,7 @@
+> **DownPlay Fusion（Windows 版）声明（2026-12 修改）**  
+> 本仓库 [`wonderhate/downplay-fusion`](https://github.com/wonderhate/downplay-fusion) 基于 [`MoyerZhang-Claude/link-downloader`](https://github.com/MoyerZhang-Claude/link-downloader)（`v2.9.7`，commit `19d30db`，GPL-3.0）与 [`wonderhate/down-play`](https://github.com/wonderhate/down-play)（`v1.1.0`，commit `1e5d064`，GPL-3.0）融合改造，集成内置 libmpv 播放器与弹幕能力。全部改动清单与上游同步指引见 [`PATCHES.md`](PATCHES.md)，本仓库继续遵循 [`LICENSE`](LICENSE)（GNU GPL v3.0）。  
+> 配套鸿蒙原生端见 [`wonderhate/downplay-harmony`](https://github.com/wonderhate/downplay-harmony)。
+
 # 链接解析下载器
 
 把分享链接粘贴进来，就能下载里面的视频、图片和文件。抖音、B站、YouTube、X 等上千个网站，百度、夸克等网盘，还有磁力链接、Telegram 都行。
