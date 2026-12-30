@@ -257,8 +257,8 @@ class Pieces(Harness):
     def fetch(self, route, *, sliced=True, **source):
         body = self.site.media[route]
         if span := source.get('span'):
-            first, last = map(int, span[6:].split('-'))
-            body = body[first:last+1]
+            first, _, last = span[6:].partition('-')
+            body = body[int(first):int(last) + 1 if last else None]
         self.runtime.home.mkdir(exist_ok=True)
         store = Store(self.runtime)
         with store.db(True) as db:
@@ -267,8 +267,10 @@ class Pieces(Harness):
                       head_sha256=hashlib.sha256(body[:99]).hexdigest()) | source
         self.site.requests.clear()
         transfer, out = worker.Transfer(store, 'd_1'), io.BytesIO()
+        real_split = worker.urlsplit
+        fake_host = lambda url: SimpleNamespace(hostname='r1.googlevideo.com' if sliced else 'example.org') if url == source['url'] else real_split(url)
         with patch.object(worker, 'SLICE', 128 * 1024), patch.object(worker, 'RESERVE_BYTES', 1 << 40), \
-                patch.object(worker, 'urlsplit', lambda url: SimpleNamespace(hostname='r1.googlevideo.com' if sliced else 'example.org')):
+                patch.object(worker, 'urlsplit', fake_host):
             try:
                 transfer.copy(source, out, '下载中')
             except Problem as exc:
@@ -405,6 +407,63 @@ class Pieces(Harness):
             self.assertEqual(code, 'access')
             self.assertIn('重新解析', message)
             self.assertIn(str(status), message)
+
+    def test_bilibili_cdn_slices(self):
+        for host in ('upos-sz-mirrorcosov.bilivideo.com', 'upos-sz-mirrorcos.bilivideo.cn', 'upos-hz-mirrorakam.akamaized.net'):
+            with self.subTest(host=host):
+                base = f'https://{host}/a.m4s'
+                self.assertEqual(worker.slices(dict(url=base, filesize=25 * 1024**2)),
+                                 ['bytes=0-10485759', 'bytes=10485760-20971519', 'bytes=20971520-26214399'])
+                self.assertEqual(worker.slices(dict(url=base, filesize=1024)), ['bytes=0-1023'])
+                self.assertEqual(worker.slices(dict(url=base, filesize=10 * 1024**2)), [f'bytes=0-{10 * 1024**2 - 1}'])
+                self.assertEqual(worker.slices(dict(url=base, filesize=0)), ['bytes=0-'])
+                self.assertEqual(worker.slices(dict(url=base, filesize=None)), ['bytes=0-'])
+                self.assertEqual(worker.slices(dict(url=base, filesize=99 * 1024**2, span='bytes=5-9')), ['bytes=5-9'])
+        for host in ('bilivideo.com.example.org', 'akamaized.net.example.org', 'example.org'):
+            self.assertEqual(worker.slices(dict(url=f'https://{host}/a.mp4', filesize=99 * 1024**2)), [''])
+        self.assertEqual(worker.slices(dict(url='https://r1.googlevideo.com/a', filesize=25 * 1024**2)),
+                         ['bytes=0-10485759', 'bytes=10485760-20971519', 'bytes=20971520-26214399'])
+        self.assertEqual(worker.slices(dict(url='https://r1.googlevideo.com/a', filesize=10 * 1024**2)), [''])
+
+    def test_open_ended_range_and_zero_byte_rejection(self):
+        # 未知大小的 B 站 CDN 使用 bytes=0- 应正常读完并校验完整字节
+        self.assertEqual(self.fetch('/1.png', sliced=False, filesize=None, span='bytes=0-'), (1, 0))
+        # 0 字节响应无论带不带 Range 都必须失败，不得误报成功
+        self.site.media['/empty.mp4'] = b''
+        self.addCleanup(self.site.media.pop, '/empty.mp4', None)
+        for source in (dict(filesize=0, head_size=0, span='bytes=0-'),
+                       dict(filesize=None, head_size=0, span='bytes=0-'),
+                       dict(filesize=0, head_size=0, span='')):
+            with self.subTest(source=source):
+                with patch.object(worker, 'AGAIN', (0, 0, 0)):
+                    res = self.fetch('/empty.mp4', sliced=False, **source)
+                self.assertIn(res[0], ('incomplete', 'http'))
+
+    def test_range_fallback_on_567_and_bili_403(self):
+        self.addCleanup(self.site.reject_full.clear)
+        # 普通域名无 Range 回 567 → 带 Range 回退 206 成功
+        self.site.reject_full['/1.png'] = 567
+        self.assertEqual(self.fetch('/1.png', sliced=False), (1, 1))
+        self.site.reject_full.clear()
+        # 带 Range 也一直回 567 → 最终报 http（HTTP 567）
+        code, message = self.shaky({1: 567, 2: 567, 3: 567, 4: 567}, route='/1.png', sliced=False)
+        self.assertEqual(code, 'http')
+        self.assertIn('567', message)
+        # B 站 referer 下无 Range 回 403 → 带 Range 回退 206 成功
+        self.site.reject_full['/1.png'] = 403
+        self.assertEqual(self.fetch('/1.png', sliced=False, referer='https://www.bilibili.com/video/BV17x411w7KC'), (1, 1))
+        self.site.reject_full.clear()
+        # B 站 referer 下无 Range 和带 Range 都回 403 → 仅试 2 次即报 access
+        code, message = self.shaky({1: 403, 2: 403}, route='/1.png', sliced=False,
+                                   referer='https://www.bilibili.com/video/BV17x411w7KC')
+        self.assertEqual(code, 'access')
+        self.assertIn('403', message)
+        self.assertEqual((self.site.requests['/1.png', True], self.site.requests['/1.png', False]), (1, 1))
+        # 普通 referer 下 403 不触发 Range 回退（保留失效链接快速失败契约）
+        self.site.reject_full['/1.png'] = 403
+        code, message = self.fetch('/1.png', sliced=False, referer='https://example.org/p')
+        self.assertEqual(code, 'access')
+        self.assertEqual((self.site.requests['/1.png', True], self.site.requests['/1.png', False]), (0, 1))
 
 
 class Integrity(Harness):

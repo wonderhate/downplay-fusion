@@ -29,12 +29,35 @@ CUT = '媒体传输中断或大小不符，未保存不完整文件。'
 STALE = {401: '要求身份验证', 403: '被拒绝了'}
 
 
+# B站海外 CDN（bilivideo / akamaized）无 Range 时返回 HTTP 567/403，带 Range 即返回 206。
+RANGE_REQUIRED_HOSTS = ('.bilivideo.com', '.bilivideo.cn', '.akamaized.net')
+
+
+def _needs_range_host(host):
+    return bool(host) and host.endswith(RANGE_REQUIRED_HOSTS)
+
+
+def _is_bilibili_referer(source):
+    host = (urlsplit(source.get('referer', '')).hostname or '').lower()
+    return host in ('bilibili.com', 'b23.tv') or host.endswith(('.bilibili.com', '.b23.tv'))
+
+
 def slices(source):
     """这个文件分几次要，每次的 Range。YouTube 的整个一次要完会被限速，所以每次 10 MB。
+    B站海外 CDN（bilivideo / akamaized）不带 Range 会被拒（567/403），需要始终带 Range。
     别的网站不这样做，有的见到 Range 反而出错。清单里自己写了区间的、不知道多大的，照旧一次要完。"""
+    if source.get('span'):
+        return [source['span']]
     size = source.get('filesize') or 0
-    if source.get('span') or size <= SLICE or not (urlsplit(source['url']).hostname or '').endswith('.googlevideo.com'):
-        return [source.get('span', '')]
+    host = (urlsplit(source['url']).hostname or '').lower()
+    if _needs_range_host(host):
+        if size <= 0:
+            return ['bytes=0-']
+        if size <= SLICE:
+            return [f'bytes=0-{size - 1}']
+        return [f'bytes={at}-{min(at + SLICE, size) - 1}' for at in range(0, size, SLICE)]
+    if size <= SLICE or not host.endswith('.googlevideo.com'):
+        return ['']
     return [f'bytes={at}-{min(at + SLICE, size) - 1}' for at in range(0, size, SLICE)]
 
 
@@ -158,24 +181,37 @@ class Transfer:
         网站不让从半路接着要的，收得不多就从头再来：先交一个 None，表示这一段前面交过的不算了。"""
         own = source.get('span')
         got = failed = redone = swapped = 0
+        range_fallback = False
         while True:
             if not got:
                 start, _, last = span[6:].partition('-')
                 start, end = int(start or 0), int(last) + 1 if last else source.get('filesize')
                 total, etag = None if own else source.get('filesize'), source.get('etag')       # 清单里的一段，不知道整个多大
-            had, ask = got, f'bytes={start + got}-{end - 1}' if got else span
+            had = got
+            if got:
+                ask = f'bytes={start + got}-{end - 1}' if end else f'bytes={start + got}-'
+            elif range_fallback and not span:
+                ask = f'bytes=0-{end - 1}' if end else 'bytes=0-'
+            else:
+                ask = span
+            open_end = ask.endswith('-')
             try:
                 with self.answer(source, ask, playback) as response:
                     size, whole = response.getheader('Content-Length'), response.status == 200
                     part, _, of = response.getheader('Content-Range', '').partition('/')
-                    if (etag and etag != response.getheader('ETag')
-                            or (got or start or own if whole else part != 'bytes ' + ask[6:] or total and of != str(total))):
+                    bad_range = ((got or start or own) if whole
+                                 else ((not part.startswith('bytes ' + ask[6:]) if open_end else part != 'bytes ' + ask[6:])
+                                       or bool(total and of != str(total))))
+                    if etag and etag != response.getheader('ETag') or bad_range:
                         raise Problem('changed', CHANGED)
                     if size is not None and (not size.isdecimal() or len(size) > 15 or int(size) > limit):
                         raise Problem('too_large', '媒体超过单次允许的大小。')
                     if whole:
                         end = total or int(size or 0)
-                    if size is not None and int(size) != end - start - got:
+                    elif open_end and not end:
+                        cr_end = int(part.rsplit('-', 1)[1]) + 1
+                        end = int(of) if of.isdecimal() else cr_end
+                    if size is not None and end is not None and int(size) != end - start - got:
                         raise Problem('changed', CHANGED)
                     if size is not None and not self.total and int(size) > RESERVE_BYTES:
                         self.require_space(int(size))
@@ -197,6 +233,11 @@ class Transfer:
             except (Problem, ConnectionError, TimeoutError, ssl.SSLError, http.client.HTTPException) as exc:
                 if not isinstance(exc, Problem):
                     exc = Problem('incomplete', CUT) if got > had else Problem('network', NETWORK)
+                if (not ask and not got and not range_fallback
+                        and ('HTTP 567' in str(exc)
+                             or (exc.code == 'access' and 'HTTP 403' in str(exc) and _is_bilibili_referer(source)))):
+                    range_fallback = True
+                    continue
                 line = exc.code in ('network', 'incomplete') or 'HTTP 5' in str(exc)
                 failed = 1 if got - had >= 65536 else failed + 1
                 if (failed > (len(AGAIN) if self.received else 2) if line
