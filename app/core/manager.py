@@ -1043,6 +1043,13 @@ class DownloadManager:
         return bool(task._stop)
 
     def _finish(self, task, exists=False):
+        if (not exists and task.option.kind != 'image' and task.filepath
+                and os.path.isfile(task.filepath) and _file_size(task.filepath) == 0):
+            try:
+                os.remove(task.filepath)
+            except OSError:
+                pass
+            raise fastdl.DownloadFailed('下载的文件为空（0 字节），请重试')
         task.progress, task.speed, task.eta, task.stage = 1.0, 0, None, ''
         size = _file_size(task.filepath)
         if size:

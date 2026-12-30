@@ -614,12 +614,28 @@ class CaptionTest(unittest.TestCase):
             tweet = dict(id='123', media=dict(videos=[dict(variants=[variant])]))
             response.read.return_value = json.dumps(dict(code=200, tweet=tweet)).encode()
             result = core.extract({'quiet': True}, url)
-            build.return_value.open.assert_called_once_with('https://api.fxtwitter.com/i/status/123', timeout=12)
+            build.return_value.open.assert_called_once()
+            req = build.return_value.open.call_args.args[0]
+            self.assertEqual(req.full_url, 'https://api.fxtwitter.com/i/status/123')
+            self.assertIn('Mozilla/5.0', req.get_header('User-agent'))
+            self.assertEqual(build.return_value.open.call_args.kwargs.get('timeout'), 12)
             self.assertEqual(result['formats'][0]['height'], 1080)
             get.side_effect = core.yt().DownloadError('protected tweet')
             with self.assertRaisesRegex(Exception, 'protected'):
                 core.extract({}, url)
             build.return_value.open.assert_called_once()
+        # 应用内 http 代理与 author: null 防御
+        with mock.patch('urllib.request.build_opener') as build, mock.patch('urllib.request.ProxyHandler') as ph, \
+                mock.patch.object(core, '_extract') as get:
+            get.side_effect = core.yt().DownloadError('HTTP Error 502: Bad Gateway')
+            response = build.return_value.open.return_value.__enter__.return_value
+            response.status = 200
+            response.headers.get_content_type.return_value = 'application/json'
+            tweet = dict(id='123', author=None, media=dict(videos=[dict(variants=[variant])]))
+            response.read.return_value = json.dumps(dict(code=200, tweet=tweet)).encode()
+            result = core.extract({'quiet': True, 'proxy': 'http://127.0.0.1:7890'}, url)
+            ph.assert_called_once_with({'http': 'http://127.0.0.1:7890', 'https': 'http://127.0.0.1:7890'})
+            self.assertEqual(result['formats'][0]['height'], 1080)
 
     def test_xhs_logged_in_retry(self):
         from app.extractors import XiaoHongShuNoteIE

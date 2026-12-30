@@ -207,6 +207,11 @@ class SidebarMixin:
         vbar = self.side_scroll.verticalScrollBar()
         pos = vbar.value()
         for kind, box in self.sec_boxes.items():
+            if kind == PAN and getattr(self.pan, 'missing', False):
+                self.sec_headers[kind].hide()
+                if box.parentWidget() is not None:
+                    box.parentWidget().hide()
+                continue
             desired = []
             for sec in secs:
                 if sec['kind'] != kind or not opened.get(kind) or sec.get('hidden'):

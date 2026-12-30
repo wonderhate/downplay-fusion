@@ -134,7 +134,7 @@ class Mpv:
         self.nextRequest = 0
         try:
             options = {
-                "config": "no", "load-scripts": "no",
+                "config": "no", "load-scripts": "no", "ytdl": "no", "load-auto-profiles": "no",
                 "input-terminal": "no", "input-vo-keyboard": "no", "input-builtin-bindings": "no",
                 "osc": "no", "sub-auto": "no", "sid": "no", "keep-open": "yes", "idle": "yes",
                 "input-builtin-drag-and-drop": "no", "autoload-files": "no",
@@ -279,9 +279,11 @@ class Mpv:
             if self.commandAsync("overlay-remove", 0, required=False):
                 self.overlay_visible = False
 
-    def waitForFrame(self):
+    def waitForFrame(self, cancel=None):
         deadline = monotonic() + 1.25
         while monotonic() < deadline:
+            if cancel is not None and cancel.is_set():
+                return False
             for event, payload in self.events(.05):
                 if event == 21:
                     return True

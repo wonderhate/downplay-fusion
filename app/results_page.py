@@ -14,7 +14,7 @@ from .history import VIDEO, video_key
 from .section_dialog import SectionDialog
 from .theme import c
 from .titlebar import CAPTION_W, TITLE_H
-from .tg_ui import is_tg_url
+from .tg_ui import has_tg_link, is_tg_url
 from .ui import Card, Chip, Combo, Composer, IconButton, PlatformTag, SelectButton, Spark
 from .widgets import CoverDialog, CoverView, ElidedLabel, TitleLink, save_cover_bytes
 from .fmt import fmt_duration, fmt_ago
@@ -299,21 +299,32 @@ class ResultsPage:
 
     def _plus_menu(self):
         m = ui.popup_menu(self)
+        has_pan = not getattr(self.pan, 'missing', False)
         m.addAction(icons.icon('clipboard', c('text2')), '粘贴剪贴板里的链接并解析', self._paste_and_parse)
         m.addAction(icons.icon('file_text', c('text2')), '从文本文件导入链接…', self._import_links)
-        m.addAction(icons.icon('magnet', c('text2')), '打开种子文件（.torrent）…', self._open_torrent_files)
+        if has_pan:
+            m.addAction(icons.icon('magnet', c('text2')), '打开种子文件（.torrent）…', self._open_torrent_files)
         m.addAction(icons.icon('qr', c('text2')), '识别图片里的二维码…', self._qr_pick_files)
         m.addAction(icons.icon('globe', c('text2')), '从网页里找视频…', lambda: self.sniff_prompt())
-        m.addAction(icons.icon('brand_telegram', c('text2')), '我的 Telegram 对话…', self.tg_pick_channel)
+        if has_pan:
+            m.addAction(icons.icon('brand_telegram', c('text2')), '我的 Telegram 对话…', self.tg_pick_channel)
         m.addSeparator()
         m.addAction(icons.icon('settings', c('text2')), '下载选项…', lambda: self._open_settings('download'))
-        m.addAction(icons.icon('user', c('text2')), '网盘账号…', lambda: self._open_settings('network'))
+        if has_pan:
+            m.addAction(icons.icon('user', c('text2')), '网盘账号…', lambda: self._open_settings('network'))
         m.exec(self.composer.plus.mapToGlobal(QPoint(0, self.composer.plus.height() + 4)))
 
     # ------------------------------------------------------------ 解析
     def _submit_text(self, text, done=None, *, preserve=False):
         """网盘和 Telegram 分别识别，收齐后一次提交。没这两种链接时直接处理。"""
         text = core.unwrap_links(text)
+        if getattr(self.pan, 'missing', False):
+            if pan.has_pan_link(text) or has_tg_link(text):
+                self.notify('当前精简版不含网盘/磁力/Telegram 组件', 'info')
+            result = self._submit_detected(text, [], [], '', preserve=preserve)
+            if done:
+                done(result)
+            return
         parts = {}
 
         def got(kind, links, error=''):

@@ -107,7 +107,7 @@ def new_output(commit):
 
 
 def outputs(out, ver):
-    return tuple(out / 'installer' / f'LinkDownloader-{ver}-{suffix}'
+    return tuple(out / 'installer' / f'DownPlay-{ver}-{suffix}'
                  for suffix in ('windows-setup.exe', 'windows.zip', 'android.apk'))
 
 
@@ -150,8 +150,10 @@ def verify(path, stamp):
 def installation_manifest(folder, entry, mcp, manifest):
     """按安装后的相对路径计算清单。安装器切换入口前逐一核对，包括用户点过跳过的文件。"""
     files = {'entry.new': require(entry), 'mcp.new': require(mcp)}
-    for name in ('_internal', 'ffmpeg'):
+    for name in ('_internal', 'ffmpeg', 'runtime'):
         source = folder / name
+        if name == 'runtime' and not source.is_dir():
+            continue
         for path in sorted(source.rglob('*')):
             if not path.is_file():
                 continue

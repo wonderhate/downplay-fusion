@@ -167,7 +167,7 @@ def default_runtime():
     command = ((str(exe.with_name(PROGRAM)),) if FROZEN else
                (str(exe.with_name('python.exe')), '-I', '-B', '-X', 'utf8', str(ROOT / 'agent_main.py')))
     # 照系统给的写：软件开没开、子进程从哪里找软件，靠的都是这个路径的原样
-    desktop = Path(os.environ.get('APPDATA') or Path.home() / 'AppData' / 'Roaming') / 'VideoDownloader'
+    desktop = Path(os.environ.get('APPDATA') or Path.home() / 'AppData' / 'Roaming') / 'DownPlayFusion'
     home, chat = user / '.link-downloader', user / '链接解析下载器 AI'
     if not is_standard(desktop):
         home, chat = real(desktop) / 'ai', real(desktop) / 'ai-chat'

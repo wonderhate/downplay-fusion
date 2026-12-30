@@ -21,14 +21,14 @@ import zipfile
 from pathlib import Path
 import no_leak
 import notices
-from make_portable_zip import EXE_NAME, MCP_NAME, output_root
+from make_portable_zip import EXE_NAME, FOLDER_NAME, MCP_NAME, output_root
 from no_leak import ROOT
 
 NOW = re.search(r"APP_VERSION = '([\d.]+)'", open(os.path.join(ROOT, 'app', '__init__.py'), encoding='utf-8').read()).group(1)
 VER = next((a for a in sys.argv[1:] if re.fullmatch(r'\d+\.\d+\.\d+', a)), NOW)
 DIST = output_root(sys.argv[1:])
-FOLDER = os.path.join(DIST, '链接解析下载器')
-APK, ZIP, SETUP = (os.path.join(DIST, 'installer', f'LinkDownloader-{VER}-{x}') for x in ('android.apk', 'windows.zip', 'windows-setup.exe'))
+FOLDER = os.path.join(DIST, FOLDER_NAME)
+APK, ZIP, SETUP = (os.path.join(DIST, 'installer', f'DownPlay-{VER}-{x}') for x in ('android.apk', 'windows.zip', 'windows-setup.exe'))
 PHONE = os.path.join(ROOT, 'android', 'app', 'src', 'main', 'python')
 PHONE_ONLY = {'app.motion_photo'}       # 只有手机版用到的，电脑版不打包
 INSTALLED = {EXE_NAME: 'installed-entry.exe', MCP_NAME: 'installed-mcp.exe'}      # 安装版换用的入口，装好后还叫前面的名字
@@ -252,7 +252,7 @@ def check_setup(path):
             found.append(f'安装版入口 {file}  运行库版本不对或与免安装版代码不一致')
     with open(path, 'rb') as f:
         look('setup.exe', f.read())
-    if os.path.getmtime(path) < os.path.getmtime(os.path.join(FOLDER, 'LinkDownloader.exe')):
+    if os.path.getmtime(path) < os.path.getmtime(os.path.join(FOLDER, EXE_NAME)):
         found.append('安装版  比 dist 文件夹旧，要重新打包')
     newer('安装版', path, 'installer.iss')
     notes.append('安装版（setup.exe）拆不开，里面的没有比：装到电脑上以后，用 --dir 安装位置 查')
@@ -301,7 +301,7 @@ def check_dir(folder):
 if '--dir' in sys.argv:
     check_dir(sys.argv[sys.argv.index('--dir') + 1])
 else:
-    miss = [p for p in (APK, ZIP, SETUP, os.path.join(FOLDER, 'LinkDownloader.exe')) if not os.path.exists(p)]
+    miss = [p for p in (APK, ZIP, SETUP, os.path.join(FOLDER, EXE_NAME)) if not os.path.exists(p)]
     if miss:
         sys.exit('没法查，还没打包：' + '、'.join(miss))
     for archive in (APK, ZIP, SETUP):

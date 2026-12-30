@@ -2,6 +2,7 @@ from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
+import threading
 
 from PySide6.QtCore import QPoint, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QImage, QPainter, QPainterPath, QPen
@@ -25,18 +26,51 @@ class Preview:
     isMissing: bool = False
 
 
-def loadPreview(path: Path) -> Preview:
+_MP4_BRANDS = (b"ftyp", b"styp", b"moov", b"mdat", b"wide", b"free")
+
+
+def _looks_like_video(path: Path) -> bool:
+    """Fast container magic check so corrupt/empty/text files never invoke libmpv."""
+    try:
+        if path.stat().st_size < 64:
+            return False
+        with path.open("rb") as stream:
+            head = stream.read(4096)
+    except OSError:
+        return False
+    if len(head) < 16:
+        return False
+    if head[4:8] in _MP4_BRANDS:
+        return True
+    if head.startswith((b"\x1a\x45\xdf\xa3", b"FLV\x01", b"OggS", b".RMF",
+                        b"\x00\x00\x01\xba", b"\x00\x00\x01\xb3",
+                        b"\x30\x26\xb2\x75\x8e\x66\xcf\x11")):
+        return True
+    if head[:4] == b"RIFF" and head[8:12] == b"AVI ":
+        return True
+    # MPEG-TS sync byte 0x47 every 188 or 192 bytes (M2TS).
+    for stride in (188, 192):
+        if len(head) >= stride * 2 + 1 and head[0] == 0x47 and head[stride] == 0x47 and head[stride * 2] == 0x47:
+            return True
+    return False
+
+
+def loadPreview(path: Path, cancel: threading.Event | None = None) -> Preview:
     decoder = None
     try:
+        if cancel is not None and cancel.is_set():
+            return Preview()
         if not path.is_file():
             return Preview(isMissing=True)
+        if not _looks_like_video(path):
+            return Preview()
         decoder = Mpv(None, frame_filter=PREVIEW_FILTER)
         decoder.command("loadfile", str(path), "replace", 0, "start=5%")
-        if decoder.waitForFrame():
+        if decoder.waitForFrame(cancel=cancel):
             duration = decoder.get("duration", 0) or 0
             image = decoder.screenshot(240, 136, Qt.AspectRatioMode.KeepAspectRatio)
             return Preview(image, duration)
-    except (MpvError, OSError):
+    except (MpvError, OSError, ValueError):
         pass
     finally:
         if decoder is not None:
@@ -149,6 +183,7 @@ class QueueView(QListWidget):
         self.playingPath = ""
         self.previews = OrderedDict()
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="video-preview")
+        self._cancel = threading.Event()
         self._job = None
         self._isClosed = False
         self._previewTimer = QTimer(self, interval=90, singleShot=True)
@@ -207,11 +242,12 @@ class QueueView(QListWidget):
             if path in self.previews:
                 self.previews.move_to_end(path)
             else:
-                self._job = path, self._pool.submit(loadPreview, Path(path))
+                self._job = path, self._pool.submit(loadPreview, Path(path), self._cancel)
                 self.refreshPreviews()
                 return
 
     def shutdown(self):
         self._isClosed = True
+        self._cancel.set()
         self._previewTimer.stop()
-        self._pool.shutdown(wait=False, cancel_futures=True)
+        self._pool.shutdown(wait=True, cancel_futures=True)

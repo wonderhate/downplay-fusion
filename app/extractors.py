@@ -612,13 +612,28 @@ class DouyinShareIE(InfoExtractor):
         if not uri and not play:
             raise ExtractorError('没有找到视频地址', expected=True)
         share = (play or '').replace('http://', 'https://', 1)
+        fallback_play = ''
         if not re.match(r'https://aweme\.snssdk\.com/aweme/v1/play(?:wm)?/\?', share):
+            fallback_play = play or ''
             share = ''
-        if not uri and not share:
+        if not uri and not share and not fallback_play:
             raise ExtractorError('未找到可验证的播放入口', expected=True)
 
         formats, seen_sizes = [], {}
         source_side = min(src_w or 0, src_h or 0)
+        if not uri and not share and fallback_play:
+            size, head, verified = self._probe(aweme_id, fallback_play, 'default', source_side)
+            if head:
+                dims = probe_mp4_header(head)[:2]
+                if all(dims):
+                    formats.append(dict(
+                        url=verified or fallback_play, ext='mp4',
+                        format_id=f'dy-fallback-{min(dims)}p',
+                        width=dims[0], height=dims[1],
+                        filesize=size or None,
+                    ))
+                    return formats
+            raise ExtractorError('未找到可验证的播放入口', expected=True)
         for ratio in self._RATIOS:
             play_url = f'https://aweme.snssdk.com/aweme/v1/play/?video_id={uri}&ratio={ratio}&line=0'
             if not uri:

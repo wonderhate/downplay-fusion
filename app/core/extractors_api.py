@@ -139,20 +139,47 @@ def past_bot_check(run, again=None, log=None):
                 time.sleep(0.5)
 
 
-def _fx_media(post, url):
-    # Separate opener: never forward the user's cookies, URL parameters or handle.
+_FX_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
+
+def _fx_media(post, url, proxy=''):
+    # Separate opener/session: never forward the user's cookies, URL parameters or handle.
     from ..extractors import gallery_info
-    with urllib.request.build_opener().open(f'https://api.fxtwitter.com/i/status/{post}', timeout=12) as response:
-        if response.status != 200 or response.headers.get_content_type() != 'application/json':
-            return
-        payload = json.loads(response.read(2 * 1024 * 1024))
+    target = f'https://api.fxtwitter.com/i/status/{post}'
+    proxy = (proxy or '').strip()
+    headers = {'User-Agent': _FX_UA, 'Accept': 'application/json'}
+    if proxy and not proxy.lower().startswith(('http://', 'https://')):
+        import requests
+        from .. import fastdl
+        with requests.Session() as session:
+            session.trust_env = False
+            fastdl.use_proxy(session, proxy)
+            with session.get(target, headers=headers, timeout=12, stream=True) as response:
+                ctype = (response.headers.get('Content-Type') or '').split(';', 1)[0].strip().lower()
+                if response.status_code != 200 or ctype != 'application/json':
+                    return
+                raw = bytearray()
+                for chunk in response.iter_content(65536):
+                    raw.extend(chunk)
+                    if len(raw) > 2 * 1024 * 1024:
+                        return
+                payload = json.loads(raw)
+    else:
+        opener = (urllib.request.build_opener(urllib.request.ProxyHandler({'http': proxy, 'https': proxy}))
+                  if proxy else urllib.request.build_opener())
+        req = urllib.request.Request(target, headers=headers)
+        with opener.open(req, timeout=12) as response:
+            if response.status != 200 or response.headers.get_content_type() != 'application/json':
+                return
+            payload = json.loads(response.read(2 * 1024 * 1024))
     tweet = payload.get('tweet') or {}
+    author = tweet.get('author') or {}
     if (payload.get('code') != 200 or str(tweet.get('id')) != post or tweet.get('possibly_sensitive')
-            or tweet.get('author', {}).get('protected')):
+            or author.get('protected')):
         return
     media = tweet.get('media') or {}
     base = dict(id=post, title=(tweet.get('text') or f'X {post}')[:140], webpage_url=url,
-                uploader=tweet.get('author', {}).get('name'), extractor='twitter', extractor_key='Twitter')
+                uploader=author.get('name'), extractor='twitter', extractor_key='Twitter')
     entries = []
     for index, video in enumerate(media.get('videos') or [], 1):
         formats = []
@@ -191,7 +218,7 @@ def extract(opts, url, cookies=(), log=None, again=None):
         if log:
             log('info', 'X 解析失败，使用 FxTwitter 查询公开帖号')
         try:
-            media = _fx_media(post[1], url)
+            media = _fx_media(post[1], url, proxy=opts.get('proxy') or '')
         except (ValueError, OSError, AttributeError, TypeError, KeyError):
             media = None
         if not media:

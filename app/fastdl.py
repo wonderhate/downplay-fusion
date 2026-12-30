@@ -1033,6 +1033,8 @@ class FastDownloader:
                     if exact:
                         self.total = exact
                     block = resp.read(1024)         # 要得少，会一次给齐：不能只看到半个 <html 就当成文件
+                    if not block:
+                        raise DownloadFailed('服务器返回了空文件')
                     if (is_reply if self.media else is_page)(block):
                         raise DownloadFailed(PAGE_TEXT)
                     if self.bind_part and os.path.lexists(self.path):
@@ -1051,6 +1053,12 @@ class FastDownloader:
                             block = resp.read(256 * KB)
                 finally:
                     resp.close()
+                if self.done == 0:
+                    try:
+                        os.remove(self.path)
+                    except OSError:
+                        pass
+                    raise DownloadFailed('服务器返回了空文件')
                 if exact and self.done != exact:
                     raise DownloadFailed(f'下载不完整（{self.done}/{exact}）')
                 if not exact:

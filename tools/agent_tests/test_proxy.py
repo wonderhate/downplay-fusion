@@ -101,7 +101,7 @@ class ProxyCase(TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        self.desktop = self.root / 'roaming' / 'VideoDownloader'
+        self.desktop = self.root / 'roaming' / 'DownPlayFusion'
         self.runtime = Runtime(self.root / 'state', self.root / 'out', (), desktop=self.desktop)
         self.system({})
         self.tls = PlainTls()

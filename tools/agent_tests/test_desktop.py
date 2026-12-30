@@ -32,7 +32,7 @@ def default_runtime_at(folder):
 class Bridge(TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix='共用 设置 ')))
-        self.folder = self.root / 'roaming' / 'VideoDownloader'
+        self.folder = self.root / 'roaming' / 'DownPlayFusion'
         self.folder.mkdir(parents=True)
         self.runtime = Runtime(self.root / 'home', self.root / 'fallback', (), desktop=self.folder)
 
@@ -164,7 +164,7 @@ class Bridge(TestCase):
             self.assertTrue(desktop.app_open(self.folder, ask=True))
             self.assertTrue(instance.ai_requested())
             self.assertFalse(instance.ai_requested())
-            other = self.root / 'roaming2' / 'VideoDownloader'
+            other = self.root / 'roaming2' / 'DownPlayFusion'
             self.assertFalse(desktop.app_open(other))
             with ThreadPoolExecutor(1) as again:         # 又点了一次软件图标：不能把请求抢走
                 second = again.submit(SingleInstance, name_for(str(self.folder))).result(5)

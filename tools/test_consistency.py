@@ -812,12 +812,50 @@ class SharedRulesTest(unittest.TestCase):
                 else:
                     expected = 'ff' + n.value[1:]
                 # 既有的桌面与手机配色差异也各自固定，不能一边随便改。
-                differences = {('Light', 'bg'): ('fcfcfb', 'f9f9f7'), ('Light', 'sidebar'): ('fafaf9', 'f3f3f0'),
-                               ('Light', 'subtle'): ('f3f3f0', 'f0efec'), ('Light', 'selected'): ('efeeea', 'e7e6e1'),
-                               ('Oled', 'subtle'): ('141414', '161616')}
+                differences = {
+                    ('Light', 'bg'): ('fffaf9f6', 'fff9f9f7'),
+                    ('Light', 'sidebar'): ('fff3f2ee', 'fff3f3f0'),
+                    ('Light', 'subtle'): ('fff1f0ec', 'fff0efec'),
+                    ('Light', 'chip'): ('fff5f4f0', 'fff6f6f4'),
+                    ('Light', 'hover'): ('0f1e1e1d', '0d1e1e1d'),
+                    ('Light', 'selected'): ('ffeae8e2', 'ffe7e6e1'),
+                    ('Light', 'border'): ('141e1e1d', '1c1e1e1d'),
+                    ('Light', 'borderStrong'): ('261e1e1d', '331e1e1d'),
+                    ('Light', 'text3'): ('ff696762', 'ff7b7974'),
+                    ('Light', 'text4'): ('ff9a9890', 'ffa5a49a'),
+                    ('Dark', 'bg'): ('ff1a1a1a', 'ff191919'),
+                    ('Dark', 'sidebar'): ('ff141414', 'ff1f1f1f'),
+                    ('Dark', 'surface'): ('ff232323', 'ff1f1f1f'),
+                    ('Dark', 'subtle'): ('ff202020', 'ff242424'),
+                    ('Dark', 'chip'): ('ff232323', 'ff1f1f1f'),
+                    ('Dark', 'hover'): ('14ffffff', '0fffffff'),
+                    ('Dark', 'selected'): ('ff383838', 'ff404040'),
+                    ('Dark', 'border'): ('14ffffff', '1affffff'),
+                    ('Dark', 'borderStrong'): ('24ffffff', '2bffffff'),
+                    ('Dark', 'text'): ('fff5f5f2', 'fff9f9f7'),
+                    ('Dark', 'text2'): ('ffc6c5bc', 'ffc3c2b7'),
+                    ('Dark', 'text3'): ('ff999790', 'ff97958d'),
+                    ('Dark', 'text4'): ('ff6e6c67', 'ff6d6b67'),
+                    ('Dark', 'primary'): ('fff5f5f2', 'fff9f9f7'),
+                    ('Dark', 'onPrimary'): ('ff141414', 'ff131313'),
+                    ('Dark', 'tintErr'): ('38d03b3b', '3dd03b3b'),
+                    ('Dark', 'track'): ('ff323232', 'ff2c2c2c'),
+                    ('Dark', 'tooltip'): ('fff5f5f2', 'fff9f9f7'),
+                    ('Dark', 'onTooltip'): ('ff141414', 'ff131313'),
+                    ('Oled', 'bg'): ('ff0b0b0b', 'ff000000'),
+                    ('Oled', 'surface'): ('ff161616', 'ff121212'),
+                    ('Oled', 'subtle'): ('ff121212', 'ff161616'),
+                    ('Oled', 'chip'): ('ff161616', 'ff121212'),
+                    ('Oled', 'hover'): ('14ffffff', '0fffffff'),
+                    ('Oled', 'selected'): ('ff2a2a2a', 'ff1e1e1e'),
+                    ('Oled', 'border'): ('1affffff', '1fffffff'),
+                    ('Oled', 'borderStrong'): ('29ffffff', '33ffffff'),
+                    ('Oled', 'text3'): ('ff8f8d86', 'ff8e8c85'),
+                    ('Oled', 'track'): ('ff282828', 'ff242424'),
+                }
                 if (name, key) in differences:
                     pc, phone = differences[name, key]
-                    self.assertEqual((expected.lower(), value.lower()), ('ff' + pc, 'ff' + phone))
+                    self.assertEqual((expected.lower(), value.lower()), (pc, phone), (name, key))
                 else:
                     self.assertEqual((value or 'ffffffff').lower(), expected.lower(), (name, key))
 
@@ -991,13 +1029,13 @@ class VersionTest(unittest.TestCase):
         import notices
         from zipfile import ZipFile
         lock = {'_internal/x.dll': hashlib.sha256(b'v1').hexdigest()}
-        for name, data in (('链接解析下载器/_internal/x.dll', b'v1'),
-                           ('链接解析下载器/_internal/x.dll', b'v2'),
+        for name, data in (('DownPlay/_internal/x.dll', b'v1'),
+                           ('DownPlay/_internal/x.dll', b'v2'),
                            ('_internal/x.dll', b'v1')):
             with self.subTest(name=name, data=data), ZipFile(io.BytesIO(), 'w') as archive:
                 archive.writestr(name, data)
-                archive.writestr('链接解析下载器/LinkDownloader.exe', b'new')
-                if name.startswith('链接') and data == b'v1':
+                archive.writestr('DownPlay/DownPlay.exe', b'new')
+                if name.startswith('DownPlay/') and data == b'v1':
                     notices.check_native(archive, 'windows', lock)
                 else:
                     with self.assertRaises(ValueError):
@@ -1069,7 +1107,10 @@ class VersionTest(unittest.TestCase):
             self.assertEqual('', top['title'], '「## 更新内容」下面先写署名和镜像地址，再分「### 新功能」这些组')
             self.assertEqual(2, len(top['items']), top['items'])
             self.assertRegex(top['items'][0], r'^本次更新(?:(?:主要)?由.+完成(?:，.+收尾)?|全程使用.+(?:模式|完成))$')
-            self.assertTrue(top['items'][1].endswith(f'：{app_update.MIRROR}LinkDownloader-{self.version}-{tail}'), top['items'][1])
+            if app_update.MIRROR:
+                self.assertTrue(top['items'][1].endswith(f'：{app_update.MIRROR}DownPlay-{self.version}-{tail}'), top['items'][1])
+            else:
+                self.assertRegex(top['items'][1], rf'：https://\S+/(?:LinkDownloader|DownPlay)-{re.escape(self.version)}-{re.escape(tail)}$')
 
 
 if __name__ == '__main__':

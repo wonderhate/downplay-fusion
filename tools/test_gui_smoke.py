@@ -641,7 +641,7 @@ class PageTest(kit.Smoke):
     def test_pages(self):
         """四个页面各开一遍，再用「后退 / 前进」（快捷键、鼠标侧键）走回来"""
         kit.seed()
-        self.assertEqual(set(WIN.pages), {'parse', 'tasks', 'history', 'log'})
+        self.assertEqual(set(WIN.pages), {'parse', 'tasks', 'player', 'history', 'log'})
         for page in WIN.pages:
             with self.subTest(page):
                 WIN._go(page)
@@ -1869,7 +1869,7 @@ class CardTest(kit.Smoke):
                 t.status, t.filepath = status, kit.saved_file(f'{t.id}.mp4')
                 WIN._on_task_updated(t)
                 kit.spin()
-                kit.click_all(lambda: WIN.task_lines[t.id], skip=('删除|移除|取消|停止',))
+                kit.click_all(lambda: (WIN._go('parse'), WIN.task_lines[t.id])[1], skip=('删除|移除|取消|停止',))
             done.append(t)
         kit.settle()
         self.assertTrue(row.badge.isVisible(), '卡片上要有「已下载」')
@@ -2754,7 +2754,7 @@ class StartTest(unittest.TestCase):
     def _probe(self, body, before_main=''):
         # 在独立进程走真正的 run 和退出流程，超时也只影响测试进程。
         with tempfile.TemporaryDirectory(prefix='vd-test-') as box, mock.patch.object(subprocess.Popen, '__init__', kit.POPEN):
-            data = os.path.join(box, 'VideoDownloader')
+            data = os.path.join(box, 'DownPlayFusion')
             os.mkdir(data)
             with open(os.path.join(data, 'config.json'), 'w', encoding='utf-8') as f:
                 json.dump(kit.QUIET, f)
@@ -2873,7 +2873,7 @@ sys.stdout = sys.stderr = None
         """真的从 main.py 启动（上面的窗口是 guikit 自己搭的，不走 main.py 和 gui.run()，那几行改坏了看不出来）：
         不用屏幕、不连网、不开网盘引擎，数据放在另一个临时文件夹，窗口出来 1.5 秒后退出"""
         with tempfile.TemporaryDirectory(prefix='vd-test-') as box, mock.patch.object(subprocess.Popen, '__init__', kit.POPEN):
-            data = os.path.join(box, 'VideoDownloader')
+            data = os.path.join(box, 'DownPlayFusion')
             os.mkdir(data)
             with open(os.path.join(data, 'config.json'), 'w', encoding='utf-8') as f:
                 json.dump(kit.QUIET, f)
@@ -3008,7 +3008,8 @@ class NameTest(unittest.TestCase):
                        if isinstance(n, ast.ClassDef)}
         cls.files = {f'app/{m}.py': (t, cls.mods[m]) for m, t in cls.trees.items()}
         cls.files.update({os.path.basename(p): (parsed_file(p), None) for p in (*BRIDGES, os.path.join(ROOT, 'main.py'))})
-        cls.owners = {'win': [gui.MainWindow], 'bridge': [gui.Bridge, comment_ui._Bridge], 'settings': [config.Settings],
+        from app.player import layout as player_layout
+        cls.owners = {'win': [gui.MainWindow], 'bridge': [gui.Bridge, comment_ui._Bridge], 'settings': [config.Settings, player_layout.Settings],
                       'manager': [core.DownloadManager], 'history': [history.History], 'pan': [pan.Engine], 'engine': [pan.Engine],
                       'settings_panel': [settings_dialog.SettingsPanel], 'composer': [ui.Composer]}
 

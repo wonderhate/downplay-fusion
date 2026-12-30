@@ -80,7 +80,7 @@ def clean_downloads():
     except OSError:
         return
     for name in names:
-        m = re.match(r'LinkDownloader-(\d+(?:\.\d+)*)-windows-setup\.exe(\.(?:\d+\.)?part)?$', name)
+        m = re.match(r'DownPlay(?:Fusion)?-(\d+(?:\.\d+)*)-windows-setup\.exe(\.(?:\d+\.)?part)?$', name)
         if m and (m.group(2) or app_update._norm(m.group(1)) <= app_update._norm(APP_VERSION)):
             try:
                 os.remove(os.path.join(UPDATE_DIR, name))

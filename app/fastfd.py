@@ -81,14 +81,17 @@ def fd_class():
 
     class FastHttpFD(HttpFD):
         def _plain(self, filename, info_dict):
-            """交给 yt-dlp 自己的单连接。它不看内容：公共 Wi-Fi 的登录网页也当成视频存下来"""
+            """交给 yt-dlp 自己的单连接。它不看内容：公共 Wi-Fi 的登录网页或空响应也当成视频存下来"""
             ok = super().real_download(filename, info_dict)
             try:
                 with open(filename, 'rb') as f:
-                    page = (fastdl.is_reply if info_dict.get('format_id') else fastdl.is_page)(f.read(1024))        # 没有 format_id 的是字幕
+                    head = f.read(1024)
             except OSError:
                 return ok
-            if page:
+            if info_dict.get('format_id') and not head:
+                _remove(filename)
+                raise fastdl.DownloadFailed('服务器返回了空文件')
+            if (fastdl.is_reply if info_dict.get('format_id') else fastdl.is_page)(head):        # 没有 format_id 的是字幕
                 _remove(filename)
                 raise fastdl.DownloadFailed(fastdl.PAGE_TEXT)
             return ok

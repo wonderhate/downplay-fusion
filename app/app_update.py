@@ -2,7 +2,7 @@
 
 看 GitHub 上最新的发布（Release）。电脑版和安卓版不一定同时更新（比如 v2.1.1 只有安卓版变了），
 所以不看发布的标签，而是看附件文件名里的版本号：
-  LinkDownloader-2.1.1-android.apk / LinkDownloader-2.1.0-windows-setup.exe / LinkDownloader-2.1.0-windows.zip
+  DownPlay-2.1.1-android.apk / DownPlay-2.1.0-windows-setup.exe / DownPlay-2.1.0-windows.zip
 
 发布说明的格式约定（使用文档/开发说明.md「发布流程」里也写了）：
 
@@ -36,8 +36,8 @@ MIRROR = ''
 _API = f'https://api.github.com/repos/{REPO}/releases/latest'
 
 _ASSET = {
-    'windows': re.compile(r'^DownPlayFusion-(\d+(?:\.\d+)*)-windows(?:-setup\.exe|\.zip)$'),
-    'android': re.compile(r'^DownPlayFusion-(\d+(?:\.\d+)*)-android\.apk$'),
+    'windows': re.compile(r'^DownPlay-(\d+(?:\.\d+)*)-windows(?:-setup\.exe|\.zip)$'),
+    'android': re.compile(r'^DownPlay-(\d+(?:\.\d+)*)-android\.apk$'),
 }
 _PLATFORM_TAGS = {'windows': ('电脑版', 'Windows', 'PC', '桌面版'), 'android': ('安卓版', 'Android', '手机版')}
 GROUPS = ('新功能', '改进', '修复')
@@ -128,7 +128,7 @@ def parse_release(data, platform, current=APP_VERSION):
         return ''
     digest = asset.get('digest') or ''
     body = data.get('body') or ''
-    zip_name = f'DownPlayFusion-{best}-windows.zip'
+    zip_name = f'DownPlay-{best}-windows.zip'
     zip_digest = digests.get(zip_name, '') if platform == 'windows' else ''
     return {'version': best, 'page': data.get('html_url') or RELEASES_PAGE,
             'download': asset.get('browser_download_url') or '', 'notes': body[:4000],

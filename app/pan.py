@@ -150,6 +150,7 @@ def needs_login(task):
 class Engine(QObject):
     """网盘下载引擎（后台进程）。所有回调都在界面线程里执行。"""
     ready = Signal(dict)             # 启动完成：{'version':…, 'settings':…}
+    unavailable = Signal(str)        # 精简版未随带网盘引擎：静默降级，不弹红条
     tasks_changed = Signal(list, list)   # 有变化的任务、被删除的任务 ID
     progress = Signal(dict)          # 每 0.5 秒：运行中任务的进度
     add_progress = Signal(dict)      # 添加大文件夹时读取目录的进度
@@ -165,6 +166,7 @@ class Engine(QObject):
         super().__init__(parent)
         self.proc = None
         self.alive = False
+        self.missing = False
         self.error = ''
         self.version = ''
         self.settings = {}
@@ -191,7 +193,11 @@ class Engine(QObject):
         self._download_dir = download_dir
         exe = engine_path()
         if not os.path.isfile(exe):
-            self._fail(f'找不到网盘解析组件：{exe}')
+            self.missing = True
+            self._clear_progress()
+            self.error = '当前版本未包含网盘/磁力/Telegram 解析组件'
+            log.info('精简版运行：%s（%s）', self.error, exe)
+            self.unavailable.emit(self.error)
             return
         try:
             migrate_pandl_accounts()
@@ -213,7 +219,7 @@ class Engine(QObject):
         threading.Thread(target=self._read_stderr, args=(self.proc,), daemon=True, name='pan-log').start()
 
     def retry(self, download_dir):
-        if self._stopping:
+        if self._stopping or self.missing:
             return
         if self.alive:
             if self._list_failed:

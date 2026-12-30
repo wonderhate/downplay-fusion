@@ -116,6 +116,7 @@ class SettingsPanel(ui.Overlay):
         self.win = win
         self.s = win.settings
         self._proc = None
+        self._pan_groups = []
         v = QVBoxLayout(self.panel)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
@@ -185,6 +186,7 @@ class SettingsPanel(ui.Overlay):
         self.dir_desc.setText(self.s.download_dir)
         self.refresh_account()
         self.refresh_avatar()
+        self.refresh_pan_availability()
         self.refresh_pan_accounts()
         self.refresh_tg_account()
         self.win.tg_refresh_status()
@@ -210,6 +212,21 @@ class SettingsPanel(ui.Overlay):
         elif key == 'ai':
             self.refresh_ai()
             self._ai_timer.start()
+
+    def _pan_group(self, lay):
+        box = _clear()
+        inner = QVBoxLayout(box)
+        inner.setContentsMargins(0, 0, 0, 0)
+        inner.setSpacing(0)
+        lay.addWidget(box)
+        self._pan_groups.append(box)
+        return inner
+
+    def refresh_pan_availability(self):
+        show = not getattr(self.win.pan, 'missing', False)
+        for box in self._pan_groups:
+            if shiboken6.isValid(box):
+                box.setVisible(show)
 
     def _section(self, lay, title, first=False):
         if not first:
@@ -473,14 +490,15 @@ class SettingsPanel(ui.Overlay):
         self._row(lay, '同时保存封面', '下载视频时另存一张与视频同名的 JPG（也可以在输入框下方的「封面」开关切换）',
                   self._toggle('save_cover'))
         self._row(lay, '把封面写进视频文件', '资源管理器缩略图、播放器里直接显示封面', self._toggle('embed_cover'))
-        self._section(lay, '网盘下载')
+        pan_dl = self._pan_group(lay)
+        self._section(pan_dl, '网盘下载')
         self.pan_spins = {}
-        self._row(lay, '同时下载的文件数', '网盘分享里的文件同时下载几个', self._pan_spin('maxConcurrent', 1, 20))
-        self._row(lay, '每个文件的连接数', '多条连接一起下，能跑满带宽（百度网盘非会员会自动只用 1 条，避免被限速）',
+        self._row(pan_dl, '同时下载的文件数', '网盘分享里的文件同时下载几个', self._pan_spin('maxConcurrent', 1, 20))
+        self._row(pan_dl, '每个文件的连接数', '多条连接一起下，能跑满带宽（百度网盘非会员会自动只用 1 条，避免被限速）',
                   self._pan_spin('connsPerTask', 1, 64))
-        self._row(lay, '限速', '网盘、种子、Telegram 下载加起来的速度上限（视频不算在内）', self._pan_spin('speedLimitKB', 0, 1_000_000, 130, ' KB/s'),
+        self._row(pan_dl, '限速', '网盘、种子、Telegram 下载加起来的速度上限（视频不算在内）', self._pan_spin('speedLimitKB', 0, 1_000_000, 130, ' KB/s'),
                   status='0 = 不限速')
-        self._row(lay, '失败后自动重试', '网络断了、下载地址过期等情况自动重试的次数', self._pan_spin('maxAutoRetries', 0, 20))
+        self._row(pan_dl, '失败后自动重试', '网络断了、下载地址过期等情况自动重试的次数', self._pan_spin('maxAutoRetries', 0, 20))
 
     def _pan_spin(self, key, lo, hi, width=90, suffix=''):
         sp = QSpinBox()
@@ -507,6 +525,8 @@ class SettingsPanel(ui.Overlay):
         eng.call('saveSettings', {'settings': st}, lambda r, e: r and eng.settings.update(r))
 
     def refresh_pan_settings(self):
+        if getattr(self.win.pan, 'missing', False):
+            return
         for key, sp in self.pan_spins.items():
             if key in self.win.pan.settings:
                 sp.blockSignals(True)
@@ -600,7 +620,8 @@ class SettingsPanel(ui.Overlay):
         self.bili_box = QHBoxLayout()
         self.bili_box.setSpacing(6)
         self.bili_desc = self._row(lay, '扫码登录', '', self.bili_box)
-        self._section(lay, '网盘账号')
+        pan_acc = self._pan_group(lay)
+        self._section(pan_acc, '网盘账号')
         self.pan_rows, self.pan_accounts = {}, {}       # 网盘 → 那一行的控件；网盘 → 引擎给的账号信息
         self.pan_busy = False                           # 正开着网盘的登录窗口
         self._login_check = None
@@ -609,12 +630,12 @@ class SettingsPanel(ui.Overlay):
         for prov in pan.LOGIN_PROVIDERS:
             box = QHBoxLayout()
             box.setSpacing(6)
-            self.pan_rows[prov] = (self._row(lay, pan.PROVIDERS[prov], '', box), box)
-        self._row(lay, 'Mega', '分享链接不需要登录就能下载')
-        self._section(lay, 'Telegram 账号')
+            self.pan_rows[prov] = (self._row(pan_acc, pan.PROVIDERS[prov], '', box), box)
+        self._row(pan_acc, 'Mega', '分享链接不需要登录就能下载')
+        self._section(pan_acc, 'Telegram 账号')
         self.tg_box = QHBoxLayout()
         self.tg_box.setSpacing(6)
-        self.tg_desc = self._row(lay, 'Telegram', '', self.tg_box)
+        self.tg_desc = self._row(pan_acc, 'Telegram', '', self.tg_box)
         self._section(lay, '高级：其它登录方式')
         self.cookie_hint = self._row(lay, 'cookies 文件夹', '', _btn('打开文件夹', self._open_cookie_dir))
         mode = self._combo('cookie_mode', COOKIE_MODES.items(), 220)
@@ -768,6 +789,8 @@ class SettingsPanel(ui.Overlay):
             self.bili_box.addWidget(_btn('网页登录', lambda: self.win._bili_login(False)))
 
     def refresh_pan_accounts(self):
+        if getattr(self.win.pan, 'missing', False):
+            return
         eng = self.win.pan
         self._pan_list_seq += 1
         seq = self._pan_list_seq
@@ -858,6 +881,8 @@ class SettingsPanel(ui.Overlay):
 
     def refresh_tg_account(self):
         """Telegram 账号一行：登录状态 + 登录 / 我的对话 / 退出登录。"""
+        if getattr(self.win.pan, 'missing', False):
+            return
         box, desc = self.tg_box, self.tg_desc
         _empty(box)
         if not self.win.pan.alive:

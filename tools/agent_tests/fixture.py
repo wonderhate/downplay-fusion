@@ -62,7 +62,7 @@ def sandbox_runtime(base, port):
     from link_agent.runtime import Runtime
     command = (sys.executable, '-I', '-B', str(Path(__file__).with_name('host.py')), str(port), str(base))
     return Runtime(base / 'db', base / 'files', command, sample_origin=f'http://127.0.0.1:{port}',
-                   desktop=base / 'app' / 'VideoDownloader', chat=base / 'chat')
+                   desktop=base / 'app' / 'DownPlayFusion', chat=base / 'chat')
 
 
 @contextlib.contextmanager

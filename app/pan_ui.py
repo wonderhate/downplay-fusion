@@ -1781,6 +1781,7 @@ class PanMixin:
         self.pan.captcha.connect(self._pan_on_captcha)
         self.pan.cleanup_warning.connect(self._pan_cleanup_warning)
         self.pan.failed.connect(self._pan_failed)
+        self.pan.unavailable.connect(self._pan_on_unavailable)
         self.pan.ready.connect(self._pan_on_ready)
         if self.history:
             for row in self.history.batches(('active', 'done')):
@@ -1788,9 +1789,25 @@ class PanMixin:
         QTimer.singleShot(300, lambda: self.pan.start(self.settings.download_dir))
 
     def _pan_failed(self, msg):
+        if self.pan.missing:
+            return
         self._append_log('error', f'网盘：{msg}')
         self.notice.show_notice(msg if self.pan.alive else '网盘解析组件未运行', '重试', self._pan_retry_engine)
         self._pan_refresh_views()
+
+    def _pan_on_unavailable(self, _msg):
+        if PAN in self.sec_headers:
+            self.sec_headers[PAN].hide()
+        if PAN in self.sec_boxes and self.sec_boxes[PAN].parentWidget() is not None:
+            self.sec_boxes[PAN].parentWidget().hide()
+        if getattr(self, 'composer', None) is not None:
+            self.composer.edit.setPlaceholderText('粘贴视频分享链接…')
+        if getattr(self, 'tasks_empty', None) is not None:
+            subs = [lb for lb in self.tasks_empty.findChildren(QLabel) if lb.objectName() == 'emptySub']
+            for lb in subs:
+                lb.setText('在「解析新链接」里粘贴视频链接')
+        if self.settings_panel is not None and hasattr(self.settings_panel, 'refresh_pan_availability'):
+            self.settings_panel.refresh_pan_availability()
 
     def _pan_retry_engine(self):
         self.pan.retry(self.settings.download_dir)

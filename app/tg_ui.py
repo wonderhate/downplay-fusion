@@ -1566,6 +1566,8 @@ class TgMixin:
             self.pan.call('tgConfig', {'proxy': proxy})
 
     def tg_refresh_status(self, after=None):
+        if getattr(self.pan, 'missing', False):
+            return
         def done(res, err):
             if res:
                 if not res.get('loggedIn') or (self.tg_status.get('user') or {}).get('id') != (res.get('user') or {}).get('id'):

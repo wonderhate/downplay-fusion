@@ -11,10 +11,10 @@ import sys
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FOLDER_NAME = '链接解析下载器'
-EXE_NAME = 'LinkDownloader.exe'          # exe 用英文名（中文 exe 名在部分电脑上一启动就闪退，见 build.spec）
-MCP_NAME = 'LinkDownloaderMCP.exe'       # AI 助手的入口
-OLD_EXE_NAME = FOLDER_NAME + '.exe'      # 2.7.0 及以前的 exe 名，不能再打进 zip
+FOLDER_NAME = 'DownPlay'
+EXE_NAME = 'DownPlay.exe'                # exe 用英文名（中文 exe 名在部分电脑上一启动就闪退，见 build.spec）
+MCP_NAME = 'DownPlayMCP.exe'             # AI 助手的入口
+OLD_EXE_NAME = '链接解析下载器.exe'      # 2.7.0 及以前的 exe 名，不能再打进 zip
 
 # 个人数据：文件名 / 文件夹名（不区分大小写）
 _PERSONAL_FILES = re.compile(r'^(config\.json|history\.db(-journal|-wal|-shm)?|tasks\.json|retry_urls\.json|comment_exports\.json'
@@ -83,7 +83,7 @@ def main():
         for h in hits:
             print('  ' + h)
         return 1
-    out = os.path.join(out_dir, 'installer', f'LinkDownloader-{version()}-windows.zip')
+    out = os.path.join(out_dir, 'installer', f'DownPlay-{version()}-windows.zip')
     if os.path.lexists(out) or os.path.lexists(out + '.tmp'):
         print('已有同名压缩包或临时文件，未覆盖')
         return 1
