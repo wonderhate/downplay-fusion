@@ -1,6 +1,6 @@
 > **DownPlay Fusion（Windows 版）声明（2026-12 修改）**  
 > 本仓库 [`wonderhate/downplay-fusion`](https://github.com/wonderhate/downplay-fusion) 基于 [`MoyerZhang-Claude/link-downloader`](https://github.com/MoyerZhang-Claude/link-downloader)（`v2.9.7`，commit `19d30db`，GPL-3.0）与 [`wonderhate/down-play`](https://github.com/wonderhate/down-play)（`v1.1.0`，commit `1e5d064`，GPL-3.0）融合改造，集成内置 libmpv 播放器与弹幕能力。全部改动清单与上游同步指引见 [`PATCHES.md`](PATCHES.md)，本仓库继续遵循 [`LICENSE`](LICENSE)（GNU GPL v3.0）。  
-> 配套鸿蒙原生端见 [`wonderhate/downplay-harmony`](https://github.com/wonderhate/downplay-harmony)。
+> **下载入口**：Windows 精简版 [`v2.9.7` Release](https://github.com/wonderhate/downplay-fusion/releases/latest)（未签名，不含网盘/磁力/Telegram 引擎） · 鸿蒙原生端 [`wonderhate/downplay-harmony` Release](https://github.com/wonderhate/downplay-harmony/releases/latest)。
 
 # 链接解析下载器
 
@@ -8,7 +8,7 @@
 
 免费、开源，有 Windows 电脑版和安卓版。使用前请先看 [使用条款与免责声明](#使用条款与免责声明)。
 
-**[下载最新版](https://github.com/MoyerZhang-Claude/link-downloader/releases/latest)** · [选安装包](#下载) · [三步上手](#三步上手) · [English](使用文档/English.md) · QQ 交流群 **1139904997**
+**[下载最新版](https://github.com/wonderhate/downplay-fusion/releases/latest)** · [选安装包](#下载) · [三步上手](#三步上手) · [English](使用文档/English.md) · QQ 交流群 **1139904997**
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
@@ -40,13 +40,13 @@
 
 ## 下载
 
-打开 [发布页](https://github.com/MoyerZhang-Claude/link-downloader/releases/latest)，在最下面的 Assets 里选一个文件（x.x.x 是版本号；里面的「Source code」是源代码，不用下）：
+打开 [发布页](https://github.com/wonderhate/downplay-fusion/releases/latest)，在最下面的 Assets 里选一个文件（x.x.x 是版本号；里面的「Source code」是源代码，不用下）：
 
 | 你用的是 | 下载这个 | 怎么装 |
 | --- | --- | --- |
-| Windows 10 / 11 电脑（推荐） | `LinkDownloader-x.x.x-windows-setup.exe` | 双击安装，不需要管理员权限。装好后从桌面或开始菜单打开「链接解析下载器」 |
-| Windows 电脑，不想安装 | `LinkDownloader-x.x.x-windows.zip` | **解压整个文件夹**，双击里面的 `LinkDownloader.exe` |
-| 安卓手机（安卓 10 或更新的 64 位手机，近几年的都行；纯血鸿蒙装不了） | `LinkDownloader-x.x.x-android.apk` | 下好以后点开安装。第一次会提示不允许安装未知应用：点「设置」，打开允许，再返回接着装 |
+| Windows 10 / 11 电脑（推荐） | `DownPlay-x.x.x-windows-setup.exe` | 双击安装，不需要管理员权限。装好后从桌面或开始菜单打开「DownPlay」 |
+| Windows 10 / 11 电脑，不想安装 | `DownPlay-x.x.x-windows.zip` | **解压整个文件夹**，双击里面的 `DownPlay.exe` |
+| 鸿蒙手机（HarmonyOS，未上架应用市场） | [`downplay-harmony` Releases](https://github.com/wonderhate/downplay-harmony/releases/latest) | 下载签名 `.hap`，开启开发者模式后用 `hdc install -r` 侧载安装 |
 
 - **升级**：有新版本时软件里会提示，点一下就能下载安装。安装包直接装在旧版上面就行；免安装版解压成一个新的文件夹来用。设置、登录、历史记录都还在。
 - **GitHub 下载慢、下不动**：发布页的更新说明开头有镜像下载地址，软件的更新窗口里也有「用镜像下载」。
